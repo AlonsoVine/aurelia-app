@@ -298,6 +298,7 @@ export default function Ajustes() {
       <Datos />
       <Instalar />
       <p className="nota ajustes__nota">Tus rutinas, suplementos y hábitos se editan ahora en la sección Rutinas.</p>
+      <p className="ajustes__firma">Hecha por <a href="https://alonsovine.com" target="_blank" rel="noopener">Alonso Viñé</a> · <a href="https://github.com/AlonsoVine/aurelia-app" target="_blank" rel="noopener">código abierto</a></p>
     </div>
   );
 }

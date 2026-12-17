@@ -388,6 +388,7 @@ function Peso({ onCambio }) {
   for (const m of [...d.medidas].reverse()) primMedidas[m.parte] = m;
 
   return (
+    <>
     <section className="tarjeta peso" aria-labelledby="t-peso">
       <div className="tarjeta__barra">
         <h2 id="t-peso" className="tarjeta__titulo">Peso</h2>
@@ -436,6 +437,51 @@ function Peso({ onCambio }) {
         })()}
       </div>
       {medidas && <Medidas partes={d.partes} onGuardado={setD} onCerrar={() => setMedidas(false)} />}
+    </section>
+    <Composicion c={d.composicion} />
+    </>
+  );
+}
+
+// ── Composición: IMC, grasa y compañía, a partir del peso, el perfil y las medidas ──
+const AYUDA = {
+  imc: "Peso entre altura al cuadrado. Orientativo: no distingue músculo de grasa.",
+  grasa: { medidas: "Por el método de la Marina de EE. UU., con tu cintura, cuello y cadera.", imc: "Estimada por tu IMC y edad. Apunta cintura y cuello (y cadera) para afinarla." },
+  ffmi: "Índice de masa libre de grasa: cuánto músculo llevas para tu altura. 18-20 es lo normal; más de 22, muy trabajado.",
+  cintura: "Cintura entre altura. Por debajo de 0,5 es lo saludable.",
+};
+function Composicion({ c }) {
+  const [abierto, setAbierto] = useState(null);
+  if (!c) return null;
+  const tono = (cat) => (["normal", "saludable", "en forma", "atlética", "trabajada", "muy trabajada"].includes(cat) ? "es-bien" : ["sobrepeso", "riesgo aumentado", "media", "bajo peso", "baja"].includes(cat) ? "" : "es-aviso");
+  const Dato = ({ id, eti, valor, unidad, sub, cat }) => (
+    <div className="compo__dato">
+      <button type="button" className="compo__eti" aria-expanded={abierto === id} onClick={() => setAbierto(abierto === id ? null : id)}>{eti} <span aria-hidden="true">ⓘ</span></button>
+      <strong>{valor ?? "—"}{valor != null && unidad && <small> {unidad}</small>}</strong>
+      {cat && <span className={`compo__cat ${tono(cat)}`}>{cat}</span>}
+      {sub && <span className="compo__sub">{sub}</span>}
+    </div>
+  );
+  const pos = c.imc ? Math.max(0, Math.min(1, (c.imc - 15) / 25)) : null;
+  return (
+    <section className="tarjeta compo" aria-labelledby="t-compo">
+      <h2 id="t-compo" className="tarjeta__titulo">Composición</h2>
+      {c.imc == null ? <p className="nota">Para calcularla falta tu {c.faltan.join(", ")}: ponlo en Ajustes (perfil) y apunta tu peso.</p> : (<>
+        <div className="compo__imc">
+          <span className="compo__escala" aria-hidden="true"><span style={{ left: `${pos * 100}%` }} /></span>
+          <div className="compo__marcas" aria-hidden="true"><span>15</span><span>18,5</span><span>25</span><span>30</span><span>40</span></div>
+        </div>
+        <div className="compo__rejilla">
+          <Dato id="imc" eti="IMC" valor={fmt(c.imc, 1)} cat={c.imc_categoria} sub={`Peso sano: ${fmt(c.peso_sano[0], 0)}-${fmt(c.peso_sano[1], 0)} kg`} />
+          <Dato id="grasa" eti="Grasa corporal" valor={c.grasa != null ? fmt(c.grasa, 1) : null} unidad="%" cat={c.grasa_categoria} sub={c.grasa_metodo === "imc" ? "estimada" : c.grasa_metodo ? "por medidas" : null} />
+          <Dato id="masa" eti="Masa magra" valor={c.masa_magra != null ? fmt(c.masa_magra, 1) : null} unidad="kg" sub={c.masa_grasa != null ? `${fmt(c.masa_grasa, 1)} kg de grasa` : null} />
+          <Dato id="ffmi" eti="FFMI" valor={c.ffmi != null ? fmt(c.ffmi, 1) : null} cat={c.ffmi_categoria} sub="músculo para tu altura" />
+          <Dato id="cintura" eti="Cintura / altura" valor={c.cintura_altura != null ? fmt(c.cintura_altura, 2) : null} cat={c.cintura_altura_categoria} sub={c.cintura_cadera != null ? `cintura/cadera ${fmt(c.cintura_cadera, 2)}${c.cintura_cadera_riesgo ? ", alta" : ""}` : c.cintura_altura == null ? "apunta tu cintura" : null} />
+          <Dato id="gasto" eti="Gasto diario" valor={c.gasto != null ? c.gasto.toLocaleString("es-ES") : null} unidad="kcal" sub={c.basal ? `${c.basal.toLocaleString("es-ES")} en reposo · ${fmt(c.agua, 1)} L de agua` : null} />
+        </div>
+        {abierto && <p className="nota compo__ayuda">{abierto === "grasa" ? AYUDA.grasa[c.grasa_metodo] || "Necesita tu fecha de nacimiento o tus medidas." : abierto === "masa" ? "Lo que pesas sin la grasa: músculo, huesos, órganos y agua." : abierto === "gasto" ? "Lo que quemas al día según tu actividad (Mifflin-St Jeor), y el agua orientativa: 35 ml por kilo." : AYUDA[abierto]}</p>}
+        <p className="nota compo__aviso">Son estimaciones orientativas, no un diagnóstico.</p>
+      </>)}
     </section>
   );
 }

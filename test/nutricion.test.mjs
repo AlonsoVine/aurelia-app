@@ -209,3 +209,13 @@ test("informe semanal: hábitos, peso, entreno y comida", () => {
   assert.match(i.texto, /Entreno: ninguna sesión\./);
   assert.match(i.texto, /Comida: sin apuntar\./);
 });
+
+test("composición corporal: IMC, grasa por medidas o estimada y lo que falta", async () => {
+  const { composicion } = await import("../servidor/progreso.mjs");
+  const h = composicion({ sexo: "hombre", altura: 180, nacimiento: "1995-03-01", actividad: "moderado" }, 82, { cintura: 88, cuello: 39 }, "2026-12-17");
+  assert.equal(h.imc, 25.3); assert.equal(h.grasa_metodo, "medidas"); assert.ok(h.grasa > 16 && h.grasa < 19);
+  assert.equal(h.cintura_altura_categoria, "saludable");
+  const m = composicion({ sexo: "mujer", altura: 165, nacimiento: "1990-01-01" }, 60, {}, "2026-12-17");
+  assert.equal(m.imc_categoria, "normal"); assert.equal(m.grasa_metodo, "imc");
+  assert.deepEqual(composicion({}, null).faltan, ["peso", "altura", "fecha de nacimiento"]);
+});

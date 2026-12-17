@@ -7,6 +7,7 @@ import { leerAjuste, guardarAjuste, ajustePeso } from "./db.mjs";
 import { ajusteDominadas } from "./dominadas.mjs";
 import { agruparRegistros, cumplido, fechaLocal, lunes, resumenDia, sumarDias, tocaEl } from "./hoy.mjs";
 import { unoRM } from "./entreno.mjs";
+import { ACTIVIDAD, edadDe } from "./nutricion.mjs";
 
 const ESQUEMA = `
 CREATE TABLE IF NOT EXISTS medidas (fecha TEXT NOT NULL, parte TEXT NOT NULL, cm REAL NOT NULL, PRIMARY KEY (fecha, parte));
@@ -43,6 +44,53 @@ export function tendencia(pesos) {
 }
 
 export const POSES = ["frente", "perfil", "espalda"];
+
+// ── Composición corporal ──
+// Con lo que hay: IMC (OMS), grasa por el método de la Marina de EE. UU. si hay cintura y cuello (y cadera en mujeres);
+// si no, una estimación por IMC y edad (Deurenberg). Más masa magra, FFMI, índices de cintura y gasto diario.
+const r1c = (n) => (n == null || !Number.isFinite(n) ? null : Math.round(n * 10) / 10);
+const tramo = (v, cortes) => cortes.find(([hasta]) => v < hasta)?.[1] ?? cortes.at(-1)[1];
+export function composicion(perfil, peso, medidas = {}, hoy = fechaLocal()) {
+  const h = Number(perfil.altura) || null, mujer = perfil.sexo === "mujer", edad = edadDe(perfil.nacimiento, hoy);
+  const faltan = [!peso && "peso", !h && "altura", !edad && "fecha de nacimiento"].filter(Boolean);
+  if (!peso || !h) return { faltan };
+  const m = h / 100, imc = peso / m ** 2;
+  const { cintura, cuello, cadera } = medidas;
+  let grasa = null, metodo = null;
+  if (cintura && cuello && (!mujer || cadera)) {
+    const base = mujer ? cintura + cadera - cuello : cintura - cuello;
+    if (base > 0) {
+      grasa = mujer ? 495 / (1.29579 - 0.35004 * Math.log10(base) + 0.221 * Math.log10(h)) - 450
+        : 495 / (1.0324 - 0.19077 * Math.log10(base) + 0.15456 * Math.log10(h)) - 450;
+      metodo = "medidas";
+    }
+  }
+  if (grasa == null && edad) { grasa = 1.2 * imc + 0.23 * edad - 10.8 * (mujer ? 0 : 1) - 5.4; metodo = "imc"; }
+  if (grasa != null) grasa = Math.max(3, Math.min(60, grasa));
+  const magra = grasa == null ? null : peso * (1 - grasa / 100);
+  const basal = edad ? 10 * peso + 6.25 * h - 5 * edad + (mujer ? -161 : 5) : null;
+  return {
+    faltan,
+    imc: r1c(imc),
+    imc_categoria: tramo(imc, [[18.5, "bajo peso"], [25, "normal"], [30, "sobrepeso"], [35, "obesidad I"], [40, "obesidad II"], [Infinity, "obesidad III"]]),
+    peso_sano: [r1c(18.5 * m ** 2), r1c(24.9 * m ** 2)],
+    grasa: r1c(grasa), grasa_metodo: metodo,
+    grasa_categoria: grasa == null ? null : tramo(grasa, mujer
+      ? [[14, "esencial"], [21, "atlética"], [25, "en forma"], [32, "media"], [Infinity, "alta"]]
+      : [[6, "esencial"], [14, "atlética"], [18, "en forma"], [25, "media"], [Infinity, "alta"]]),
+    masa_grasa: r1c(magra == null ? null : peso - magra), masa_magra: r1c(magra),
+    ffmi: r1c(magra == null ? null : magra / m ** 2 + 6.1 * (1.8 - m)),
+    ffmi_categoria: magra == null ? null : tramo(magra / m ** 2 + 6.1 * (1.8 - m), mujer
+      ? [[14, "baja"], [17, "normal"], [19, "trabajada"], [Infinity, "muy trabajada"]]
+      : [[17, "baja"], [20, "normal"], [22, "trabajada"], [Infinity, "muy trabajada"]]),
+    cintura_altura: cintura ? Math.round((cintura / h) * 100) / 100 : null,
+    cintura_altura_categoria: cintura ? tramo(cintura / h, [[0.4, "baja"], [0.5, "saludable"], [0.6, "riesgo aumentado"], [Infinity, "riesgo alto"]]) : null,
+    cintura_cadera: cintura && cadera ? Math.round((cintura / cadera) * 100) / 100 : null,
+    cintura_cadera_riesgo: cintura && cadera ? cintura / cadera > (mujer ? 0.85 : 0.9) : null,
+    basal: basal && Math.round(basal), gasto: basal && Math.round(basal * (ACTIVIDAD[perfil.actividad] || 1.55)),
+    agua: Math.round(peso * 35 / 100) / 10,
+  };
+}
 
 export function crearProgreso(db, { nutricion, dirDatos = null }) {
   db.exec(ESQUEMA);
@@ -158,6 +206,7 @@ export function crearProgreso(db, { nutricion, dirDatos = null }) {
       cambio_semana: hace7 && actual ? Math.round((actual - hace7.kg) * 10) / 10 : null,
       avance: inicial && ideal && actual && inicial !== ideal ? Math.max(0, Math.min(1, (inicial - actual) / (inicial - ideal))) : null,
       medidas, partes: PARTES,
+      composicion: composicion(perfil, actual, Object.fromEntries(medidas.map((x) => [x.parte, x.cm]))),
       prevision: prevision(pesos, actual, ideal, perfil.ritmo),
     };
   }
