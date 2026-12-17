@@ -75,22 +75,38 @@ export default function Corona({ hechos, total }) {
 }
 
 // Corona de laurel pequeña (insignias de rango y coronas de logros).
-export function Laurel({ size = 40 }) {
-  const hojas = [];
-  // Cada rama sube por un arco desde abajo; las hojas van tangentes al arco y algo abiertas hacia fuera.
-  for (let i = 0; i < 7; i++) {
-    const g = 245 - i * 21; // grados matemáticos, de abajo a arriba por la izquierda
-    const r = (g * Math.PI) / 180;
-    const x = 24 + Math.cos(r) * 16, y = 24 - Math.sin(r) * 16;
-    const giro = -g - 20;
-    hojas.push(<ellipse key={`i${i}`} cx={x.toFixed(2)} cy={y.toFixed(2)} rx="2.2" ry="4.6" transform={`rotate(${giro} ${x.toFixed(2)} ${y.toFixed(2)})`} />);
-    hojas.push(<ellipse key={`d${i}`} cx={(48 - x).toFixed(2)} cy={y.toFixed(2)} rx="2.2" ry="4.6" transform={`rotate(${-giro} ${(48 - x).toFixed(2)} ${y.toFixed(2)})`} />);
+// Laurel pequeño (rango y coronas): abierto arriba, atado abajo, hojas en pares que menguan hacia las puntas.
+// Mismo dibujo que el de la web pública y el icono de la app.
+const LAUREL = (() => {
+  const c = 24, r = 15.5;
+  const pos = (ang, rr) => { const a = (ang * Math.PI) / 180; return [c + rr * Math.cos(a), c + rr * Math.sin(a)]; };
+  const hojas = [], ramas = [];
+  const hoja = (x, y, giro, esc) => hojas.push(`translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${giro.toFixed(1)}) scale(${esc.toFixed(2)})`);
+  for (const s of [1, -1]) {
+    const p = [];
+    for (let a = 14; a <= 134; a += 8) { const q = pos(90 + s * a, r); p.push(q[0].toFixed(2) + "," + q[1].toFixed(2)); }
+    ramas.push("M" + p.join(" L"));
+    for (let k = 0; k < 6; k++) {
+      const t = k / 5, ang = 90 + s * (22 + t * 104), esc = 1 - t * 0.42;
+      for (const fuera of [1, -1]) {
+        const q = pos(ang, r + fuera * 0.5);
+        hoja(q[0], q[1], ang + s * 90 + s * fuera * (fuera > 0 ? -44 : -30), esc * (fuera > 0 ? 0.95 : 0.72));
+      }
+    }
+    const tip = pos(90 + s * 134, r);
+    hoja(tip[0], tip[1], 90 + s * 134 + s * 90, 0.55);
   }
+  return { ramas, hojas };
+})();
+const HOJITA = "M0,0 C2.4,-3.1 6.8,-3.4 10,0 C6.8,3.4 2.4,3.1 0,0Z";
+
+export function Laurel({ size = 40 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" className="laurel">
-      <path d="M17.2 38.5A16 16 0 0 1 10 15M30.8 38.5A16 16 0 0 0 38 15" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-      <g fill="currentColor" fillOpacity="0.85">{hojas}</g>
-      <path d="M20 41.5c2 1.2 6 1.2 8 0" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      {LAUREL.ramas.map((d) => <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />)}
+      <g fill="currentColor">{LAUREL.hojas.map((t) => <path key={t} d={HOJITA} transform={t} />)}</g>
+      <path d="M24 40.2c-2.6-2.4-5.6-2.2-5.2.2.3 1.8 3.2 1.4 5.2-.2zm0 0c2.6-2.4 5.6-2.2 5.2.2-.3 1.8-3.2 1.4-5.2-.2z" fill="currentColor" />
+      <path d="M23 41l-2.4 4.2M25 41l2.4 4.2" fill="none" stroke="currentColor" strokeWidth=".9" strokeLinecap="round" />
     </svg>
   );
 }

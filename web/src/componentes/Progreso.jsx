@@ -381,7 +381,7 @@ function Coronas({ coronas }) {
       <ul className="coronas">
         {coronas.map((c) => (
           <li key={c.id} className={`corona-logro${c.hecho ? " es-hecha" : ""}${c.nueva ? " es-nueva" : ""}`}>
-            <span className="corona-logro__icono" aria-hidden="true"><Laurel size={34} /></span>
+            <span className="corona-logro__icono" aria-hidden="true"><Laurel size={46} /></span>
             <span className="corona-logro__nombre">{c.nombre}</span>
             <span className="corona-logro__que">{c.hecho && c.desde ? `Desde el ${fechaCorta(c.desde)}` : c.que}</span>
             {!c.hecho && c.progreso > 0 && <span className="barra"><span style={{ width: `${c.progreso * 100}%` }} /></span>}
