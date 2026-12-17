@@ -77,4 +77,4 @@ Variables: `PORT` (4340), `AURELIA_DATOS` (carpeta de datos), `AURELIA_ESCUCHA` 
 - Análisis de fotos: [Claude](https://www.anthropic.com/claude), de Anthropic.
 - Tipografías Cinzel y Alegreya Sans (SIL Open Font License).
 
-Hecho por [Alonso Viñé](https://alonsovine.com). Licencia MIT.
+Hecho por [Alonso Viñé](https://alonsovine.com). Licencia MIT con atribución: si usas el código, da crédito visible con «Basado en Aurelia, de Alonso Viñé» y un enlace a [alonsovine.com](https://alonsovine.com) (detalles en [LICENSE](LICENSE)).

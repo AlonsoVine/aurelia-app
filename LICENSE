@@ -1,4 +1,4 @@
-MIT License
+MIT License (with attribution) · Licencia MIT con atribución
 
 Copyright (c) 2026 Alonso Viñé
 
@@ -19,6 +19,25 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+---------------------------------------------------------------------------
+Additional attribution condition / Condición adicional de atribución
+---------------------------------------------------------------------------
+
+Any product, website, app or service that uses, modifies or redistributes
+the Software or a substantial portion of it must give visible credit to the
+original author, in its "about" page, credits section, README or an
+equivalent place a user can easily find, with this text (or its English
+equivalent) and a link:
+
+    Basado en Aurelia, de Alonso Viñé — https://alonsovine.com
+
+Todo producto, web, app o servicio que use, modifique o redistribuya el
+Software, o una parte sustancial de él, debe dar crédito visible a su autor
+original —en su página «acerca de», sus créditos, su README o un lugar
+equivalente que el usuario encuentre con facilidad— con el texto y el
+enlace de arriba.
 
 La biblioteca de ejercicios (datos-base/ejercicios.json) parte de free-exercise-db
 (https://github.com/yuhonas/free-exercise-db), de dominio público (Unlicense),
