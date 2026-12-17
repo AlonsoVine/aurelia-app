@@ -330,10 +330,10 @@ export function crearProgreso(db, { nutricion, dirDatos = null }) {
   function analisis() {
     const hoy = fechaLocal();
     const b = base(hoy);
-    // Mapa de calor: 18 semanas completas (lunes a domingo).
-    const desde = sumarDias(lunes(hoy), -7 * 17);
+    // Mapa de calor: el año natural en curso, del 1 de enero al 31 de diciembre (lo que falta va como futuro).
+    const anio = hoy.slice(0, 4);
     const mapa = [];
-    for (let f = desde; f <= sumarDias(lunes(hoy), 6); f = sumarDias(f, 1)) {
+    for (let f = `${anio}-01-01`; f <= `${anio}-12-31`; f = sumarDias(f, 1)) {
       const d = b.dias.find((x) => x.fecha === f);
       mapa.push({ fecha: f, futuro: f > hoy, pct: d && d.total ? d.hechos / d.total : null });
     }

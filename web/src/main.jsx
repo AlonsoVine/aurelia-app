@@ -26,7 +26,12 @@ const ZONAS = [
   { id: "ajustes", nombre: "Ajustes", Icono: IconoAjustes, aparte: true },
 ];
 
-const zonaDeUrl = () => ZONAS.find((z) => `#${z.id}` === location.hash)?.id || "hoy";
+// «#zona» o «#zona/pestaña» (los avisos abren, por ejemplo, el informe en #progreso/analisis).
+const zonaDeUrl = () => {
+  const [zona, pestana] = location.hash.slice(1).split("/");
+  if (pestana) localStorage.setItem(`pestana-${zona}`, pestana);
+  return ZONAS.find((z) => z.id === zona)?.id || "hoy";
+};
 
 function App() {
   const [zona, setZona] = useState(zonaDeUrl);

@@ -5,6 +5,7 @@ import { Hoja } from "./Editor.jsx";
 import { MACROS, prepararFoto } from "./Comida.jsx";
 import { IconoMas, IconoPapelera, IconoCheck, IconoCamara } from "./Iconos.jsx";
 import { Laurel } from "./Corona.jsx";
+import Pestanas, { usePestana } from "./Pestanas.jsx";
 
 const fmt = (n, d = 0) => (n == null ? "—" : Number(n).toLocaleString("es-ES", { maximumFractionDigits: d, minimumFractionDigits: d }));
 const fechaCorta = (f) => new Date(`${f}T12:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
@@ -393,21 +394,26 @@ function Coronas({ coronas }) {
 }
 
 // ── Análisis ──
+const MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+// Año natural: una fila por mes y una casilla por día (1 al 31), como un calendario de pared.
 export function Mapa({ mapa }) {
-  const semanas = [];
-  for (let i = 0; i < mapa.length; i += 7) semanas.push(mapa.slice(i, i + 7));
+  const meses = MESES_CORTOS.map(() => []);
+  for (const d of mapa) meses[Number(d.fecha.slice(5, 7)) - 1].push(d);
   const nivel = (d) => (d.futuro || d.pct == null ? "vacio" : d.pct >= 1 ? 4 : d.pct >= 0.75 ? 3 : d.pct >= 0.4 ? 2 : d.pct > 0 ? 1 : 0);
+  const anio = mapa[0]?.fecha.slice(0, 4);
+  const hoy = mapa.find((d) => !d.futuro && mapa[mapa.indexOf(d) + 1]?.futuro)?.fecha;
   return (
-    <div className="mapa-calor">
-      <div className="mapa-calor__dias" aria-hidden="true">{["L", "", "X", "", "V", "", "D"].map((x, i) => <span key={i}>{x}</span>)}</div>
-      <div className="mapa-calor__rejilla" role="img" aria-label="Cumplimiento de hábitos en las últimas 18 semanas">
-        {semanas.map((s, i) => (
-          <div key={i} className="mapa-calor__semana">
-            {s.map((d) => <span key={d.fecha} className={`celda celda--${nivel(d)}`} title={d.pct == null ? d.fecha : `${d.fecha}: ${Math.round(d.pct * 100)} %`} />)}
+    <div className="mapa-anio">
+      <div className="mapa-anio__rejilla" role="img" aria-label={`Cumplimiento de hábitos día a día en ${anio}`}>
+        {meses.map((dias, m) => (
+          <div key={m} className="mapa-anio__mes">
+            <span className="mapa-anio__nombre">{MESES_CORTOS[m]}</span>
+            {dias.map((d) => <span key={d.fecha} className={`celda celda--${nivel(d)}${d.fecha === hoy ? " celda--hoy" : ""}`} title={d.pct == null ? d.fecha : `${d.fecha}: ${Math.round(d.pct * 100)} %`} />)}
           </div>
         ))}
       </div>
-      <div className="mapa-calor__leyenda" aria-hidden="true"><span>Menos</span>{[0, 1, 2, 3, 4].map((n) => <span key={n} className={`celda celda--${n}`} />)}<span>Todo</span></div>
+      <div className="mapa-calor__leyenda" aria-hidden="true"><span>{anio}</span><span className="mapa-anio__hueco" /><span>Menos</span>{[0, 1, 2, 3, 4].map((n) => <span key={n} className={`celda celda--${n}`} />)}<span>Todo</span></div>
     </div>
   );
 }
@@ -486,6 +492,7 @@ function Analisis({ a }) {
 }
 
 export default function Progreso() {
+  const [p, setP] = usePestana("progreso", ["honores", "cuerpo", "analisis"]);
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
   const cargar = useCallback(() => api("progreso").then(setD).catch((e) => setError(e.message)), []);
@@ -496,18 +503,32 @@ export default function Progreso() {
       {error && <p className="aviso" role="alert">{error}</p>}
       {!d && !error && <p className="cargando">Cargando…</p>}
       {d && (
-        <div className="progreso__rejilla">
-          <div className="progreso__juego">
-            <Rango juego={d.juego} />
-            <Virtudes virtudes={d.juego.virtudes} />
-          </div>
-          <Semana />
-          <Peso onCambio={cargar} />
-          <FotosProgreso />
-          <Metas metas={d.metas} onCambio={cargar} />
-          <Analisis a={d.analisis} />
-          <Coronas coronas={d.juego.coronas} />
-        </div>
+        <>
+          <Pestanas etiqueta="Secciones de progreso" valor={p} onCambiar={setP}
+            opciones={[["honores", "Honores"], ["cuerpo", "Cuerpo"], ["analisis", "Análisis"]]} />
+          {p === "honores" && (
+            <div className="progreso__rejilla">
+              <div className="progreso__juego">
+                <Rango juego={d.juego} />
+                <Virtudes virtudes={d.juego.virtudes} />
+              </div>
+              <Coronas coronas={d.juego.coronas} />
+            </div>
+          )}
+          {p === "cuerpo" && (
+            <div className="progreso__rejilla">
+              <Peso onCambio={cargar} />
+              <Metas metas={d.metas} onCambio={cargar} />
+              <FotosProgreso />
+            </div>
+          )}
+          {p === "analisis" && (
+            <div className="progreso__rejilla">
+              <Semana />
+              <Analisis a={d.analisis} />
+            </div>
+          )}
+        </>
       )}
     </div>
   );

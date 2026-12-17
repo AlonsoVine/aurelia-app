@@ -120,7 +120,7 @@ test("peso, tendencia, rango y progreso", async () => {
   assert.equal(g.codigo, 200);
   assert.ok(g.datos.juego.xp > 0);
   assert.ok(g.datos.juego.coronas.find((c) => c.id === "primer-paso").hecho);
-  assert.ok(g.datos.analisis.mapa.length === 18 * 7);
+  assert.ok([365, 366].includes(g.datos.analisis.mapa.length) && g.datos.analisis.mapa[0].fecha.endsWith("-01-01"));
   const m = await llamar("POST", "/api/metas", { titulo: "Llegar a 85", tipo: "peso", valor: 85 });
   assert.equal(m.codigo, 200);
   const r = await llamar("GET", "/api/resumen");

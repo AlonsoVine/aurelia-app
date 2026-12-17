@@ -636,6 +636,14 @@ button.tarea:hover { background: rgba(255, 255, 255, 0.035); }
 .celda--2 { background: rgba(201, 164, 92, 0.55); }
 .celda--3 { background: var(--oro); }
 .celda--4 { background: var(--patina); }
+/* Año natural: 12 filas (meses) de hasta 31 casillas */
+.mapa-anio { display: grid; gap: 10px; }
+.mapa-anio__rejilla { display: grid; gap: 3px; }
+.mapa-anio__mes { display: grid; grid-template-columns: 2.4em repeat(31, minmax(0, 1fr)); gap: 2px; align-items: center; }
+.mapa-anio__nombre { font-size: 0.6875rem; color: var(--hueso-3); }
+.mapa-anio .celda { height: auto; aspect-ratio: 1; border-radius: 2px; max-height: 14px; }
+.celda--hoy { outline: 1.5px solid var(--oro-claro); outline-offset: 1px; }
+.mapa-anio__hueco { flex: 1; }
 .mapa-calor__leyenda { width: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: 0.75rem; color: var(--hueso-3); }
 .mapa-calor__leyenda .celda { width: 13px; }
 .mapa-calor__leyenda span:first-child { margin-right: 4px; }

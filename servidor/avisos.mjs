@@ -97,7 +97,7 @@ export function crearAvisos(db, dirDatos) {
     guardarAjuste(db, "informe_semanal", r);
     return r;
   }
-  const textoInforme = () => { const i = datosInforme?.(); return i && { titulo: "Tu semana", cuerpo: i.texto, etiqueta: "informe", url: "/#progreso" }; };
+  const textoInforme = () => { const i = datosInforme?.(); return i && { titulo: "Tu semana", cuerpo: i.texto, etiqueta: "informe", url: "/#progreso/analisis" }; };
 
   // ── Aviso de entreno: los días elegidos, si toca un día del plan y aún no has entrenado ──
   let datosEntreno = null; // () => queToca()

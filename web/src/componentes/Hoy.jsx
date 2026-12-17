@@ -121,7 +121,7 @@ function Semana({ semana, fecha, onIr }) {
 function Estado({ racha, juego, onIr }) {
   const fmt = (n) => Number(n).toLocaleString("es-ES");
   return (
-    <button type="button" className="estado-dia" onClick={() => onIr?.("progreso")}>
+    <button type="button" className="estado-dia" onClick={() => { localStorage.setItem("pestana-progreso", "honores"); onIr?.("progreso"); }}>
       <span className={`estado-dia__racha${racha ? "" : " es-cero"}`}><IconoFuego size={15} />{racha ? `${racha} ${racha === 1 ? "día" : "días"} de racha` : "Empieza la racha hoy"}</span>
       {juego && <span className="estado-dia__rango">{juego.rango} {romano(juego.nivel)}{juego.siguiente ? `, ${fmt(juego.faltan_xp)} XP para ${juego.siguiente}` : ""}</span>}
     </button>
@@ -144,7 +144,7 @@ function Resumen({ r, onIr }) {
         <span className={`resumen-dia__cifra${r.entreno.gimnasio_semana >= 2 ? " es-bien" : ""}`}>{r.entreno.gimnasio_semana}<small> de 2-3</small></span>
         <span className="resumen-dia__sub">esta semana{r.entreno.casa_semana ? `, +${r.entreno.casa_semana} en casa` : ""}</span>
       </button></li>
-      <li><button type="button" onClick={() => onIr("progreso")}>
+      <li><button type="button" onClick={() => { localStorage.setItem("pestana-progreso", "cuerpo"); onIr("progreso"); }}>
         <span className="resumen-dia__eti">Peso</span>
         <span className="resumen-dia__cifra">{r.peso.actual ? fmt(r.peso.actual, 1) : "—"}<small> kg</small></span>
         <span className="resumen-dia__sub">{r.peso.cambio_semana == null ? (r.peso.toca_pesarse ? "toca pesarte" : "este mes") : `${r.peso.cambio_semana > 0 ? "+" : ""}${fmt(r.peso.cambio_semana, 1)} en 7 días`}</span>
