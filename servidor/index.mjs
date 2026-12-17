@@ -68,7 +68,18 @@ function mismoOrigen(req) {
   try { return new URL(req.headers.origin).host === req.headers.host; } catch { return false; }
 }
 
+// Cabeceras de seguridad en todas las respuestas: solo recursos propios, sin incrustarse en otras webs.
+const SEGURIDAD = {
+  "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+  "referrer-policy": "no-referrer",
+  "x-frame-options": "DENY",
+  "x-content-type-options": "nosniff",
+  "permissions-policy": "geolocation=(), microphone=(), payment=(), usb=(), interest-cohort=()",
+  "cross-origin-opener-policy": "same-origin",
+};
+
 const servidor = http.createServer(async (req, res) => {
+  for (const [k, v] of Object.entries(SEGURIDAD)) res.setHeader(k, v);
   try {
     if (!hostPermitido(req.headers.host)) { res.writeHead(421).end(); return; }
     if (req.url.startsWith("/api/")) {
