@@ -1,0 +1,9 @@
+node_modules/
+web/dist/
+dist-bolsillo/
+bolsillo/node_modules/
+bolsillo/.publico/
+datos/
+.env
+.claude/
+.mcp.json

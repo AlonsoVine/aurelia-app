@@ -1,0 +1,43 @@
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Construir Aurelia de bolsillo
+        run: cd bolsillo && npm ci --no-audit --no-fund && npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir la imagen
+        run: docker build -t aurelia:prueba .
+      - name: Arranca con datos vacíos
+        run: |
+          mkdir -p datos-prueba && sudo chown 1000:1000 datos-prueba
+          docker run -d --name aurelia -p 127.0.0.1:4340:4340 -v "$PWD/datos-prueba:/datos" \
+            --read-only --tmpfs /tmp --tmpfs /home/node --cap-drop ALL --security-opt no-new-privileges:true aurelia:prueba
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4340/api/version && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4340/ | grep -q 'id="raiz"'
+          curl -fsS http://127.0.0.1:4340/api/comida/ia | tee /dev/stderr | grep -q '"modo":"no"'
+          curl -fsS http://127.0.0.1:4340/api/hoy > /dev/null
+          ls -la datos-prueba
+          test -f datos-prueba/aurelia.db
+          docker logs aurelia

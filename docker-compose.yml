@@ -1,0 +1,39 @@
+# docker-compose.yml de EJEMPLO para Aurelia. Ajusta las líneas marcadas con «CAMBIA».
+# Arranca:  docker compose up -d      ·      Actualiza:  docker compose pull && docker compose up -d
+services:
+  aurelia:
+    # Normal (sin IA o con clave de API) → ghcr.io/alonsovine/aurelia:latest
+    # Con tu plan de Claude (Claude Code dentro) → ghcr.io/alonsovine/aurelia:claude
+    image: ghcr.io/alonsovine/aurelia:latest
+    container_name: aurelia
+    restart: unless-stopped
+
+    # Solo en este equipo (127.0.0.1). Desde el móvil, entra por tu VPN (p. ej. `tailscale serve --bg 4340`),
+    # nunca abriendo el puerto a internet.
+    ports:
+      - "127.0.0.1:4340:4340"
+
+    volumes:
+      - ./datos:/datos                     # CAMBIA si quieres los datos en otra carpeta (dueño: uid 1000)
+
+    environment:
+      - TZ=Europe/Madrid
+      # Análisis de fotos: auto (lo que haya) · no (sin IA) · api (clave de la API) · claude (tu plan de Claude)
+      - AURELIA_IA=auto
+      # Modo «api»: tu clave de https://console.anthropic.com (unos céntimos por foto).
+      - ANTHROPIC_API_KEY=                 # CAMBIA si usas la API
+      # Modo «claude» con la imagen :claude: el token que da `claude setup-token` en tu ordenador.
+      - CLAUDE_CODE_OAUTH_TOKEN=           # CAMBIA si usas tu plan de Claude
+      # Nombres extra con los que entras (separados por comas). localhost y *.ts.net ya valen.
+      - AURELIA_HOSTS=
+
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/node
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true

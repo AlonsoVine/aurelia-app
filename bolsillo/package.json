@@ -1,0 +1,14 @@
+{
+  "name": "aurelia-bolsillo",
+  "private": true,
+  "type": "module",
+  "description": "Aurelia de bolsillo: la app entera en el navegador, con los datos solo en tu móvil.",
+  "scripts": {
+    "build": "node construir.mjs"
+  },
+  "dependencies": {
+    "buffer": "^6.0.3",
+    "path-browserify": "^1.0.1",
+    "sql.js": "^1.13.0"
+  }
+}

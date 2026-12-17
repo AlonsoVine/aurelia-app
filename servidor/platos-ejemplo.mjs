@@ -1,0 +1,50 @@
+// Platos de ejemplo (editables y borrables) con valores típicos por 100 g. Se sustituyen por los tuyos con el uso.
+const POR_100 = {
+  // kcal, proteínas, hidratos, azúcares, grasas, saturadas, fibra, sal
+  "Pechuga de pavo asada": [135, 29, 0, 0, 1.7, 0.5, 0, 0.15],
+  "Brócoli al vapor": [35, 2.4, 7.2, 1.4, 0.4, 0.1, 3.3, 0.04],
+  "Aceite de oliva virgen extra": [884, 0, 0, 0, 100, 14, 0, 0],
+  "Arroz basmati cocido": [130, 2.7, 28, 0.1, 0.3, 0.1, 0.4, 0],
+  "Pechuga de pollo a la plancha": [165, 31, 0, 0, 3.6, 1, 0, 0.2],
+  "Yogur griego natural": [97, 9, 4, 4, 5, 3.3, 0, 0.1],
+  "Nueces": [654, 15, 14, 2.6, 65, 6, 6.7, 0],
+  "Miel": [304, 0.3, 82, 82, 0, 0, 0.2, 0],
+  "Masa de pizza casera": [260, 8, 52, 1.5, 2, 0.3, 2.5, 1.2],
+  "Tomate triturado": [32, 1.6, 5, 4, 0.3, 0, 1.5, 0.3],
+  "Mozzarella": [280, 22, 3, 1, 20, 13, 0, 1],
+  "Jamón cocido": [110, 18, 1.5, 1, 3.5, 1.2, 0, 2],
+  "Champiñones": [22, 3.1, 3.3, 2, 0.3, 0, 1, 0],
+  "Huevo": [143, 12.6, 0.7, 0.4, 9.5, 3.1, 0, 0.36],
+  "Pan integral": [247, 13, 41, 6, 3.4, 0.7, 7, 1.1],
+  "Aguacate": [160, 2, 8.5, 0.7, 14.7, 2.1, 6.7, 0],
+  "Salmón al horno": [208, 20, 0, 0, 13, 3, 0, 0.15],
+  "Patata asada": [93, 2.5, 21, 1.2, 0.1, 0, 2.2, 0.02],
+  "Copos de avena": [372, 13.5, 59, 1, 7, 1.3, 10, 0],
+  "Plátano": [89, 1.1, 23, 12, 0.3, 0.1, 2.6, 0],
+  "Leche semidesnatada": [46, 3.2, 4.7, 4.7, 1.6, 1, 0, 0.1],
+  "Lechuga y tomate": [18, 1, 3, 2, 0.2, 0, 1.5, 0.02],
+  "Atún al natural": [116, 26, 0, 0, 1, 0.3, 0, 0.8],
+};
+const K = ["kcal", "proteinas", "hidratos", "azucares", "grasas", "saturadas", "fibra", "sal"];
+const ing = (nombre, gramos) => ({ nombre, gramos, ...Object.fromEntries(K.map((k, i) => [k, Math.round(POR_100[nombre][i] * gramos / 10) / 10])) });
+
+export const PLATOS_EJEMPLO = [
+  { nombre: "Pavo con brócoli", comida: "comida", raciones: 1, descripcion: "Pechuga de pavo al horno con brócoli al vapor y un chorrito de aceite.",
+    ingredientes: [ing("Pechuga de pavo asada", 200), ing("Brócoli al vapor", 250), ing("Aceite de oliva virgen extra", 10)] },
+  { nombre: "Arroz con pollo", comida: "comida", raciones: 1, descripcion: "Arroz basmati con pechuga de pollo a la plancha.",
+    ingredientes: [ing("Arroz basmati cocido", 200), ing("Pechuga de pollo a la plancha", 180), ing("Aceite de oliva virgen extra", 10)] },
+  { nombre: "Pizza casera", comida: "cena", raciones: 2, descripcion: "Masa casera, tomate, mozzarella, jamón cocido y champiñones. Salen dos raciones.",
+    ingredientes: [ing("Masa de pizza casera", 250), ing("Tomate triturado", 120), ing("Mozzarella", 150), ing("Jamón cocido", 100), ing("Champiñones", 80), ing("Aceite de oliva virgen extra", 10)] },
+  { nombre: "Salmón con patata asada", comida: "cena", raciones: 1, descripcion: "Lomo de salmón al horno con patata asada.",
+    ingredientes: [ing("Salmón al horno", 180), ing("Patata asada", 250), ing("Aceite de oliva virgen extra", 5)] },
+  { nombre: "Ensalada de atún", comida: "cena", raciones: 1, descripcion: "Lechuga, tomate, atún al natural y huevo cocido.",
+    ingredientes: [ing("Lechuga y tomate", 200), ing("Atún al natural", 120), ing("Huevo", 60), ing("Aceite de oliva virgen extra", 10)] },
+  { nombre: "Yogur griego con nueces y miel", comida: "desayuno", raciones: 1, descripcion: "Yogur griego natural con un puñado de nueces y una cucharadita de miel.",
+    ingredientes: [ing("Yogur griego natural", 200), ing("Nueces", 20), ing("Miel", 10)] },
+  { nombre: "Tostadas con huevo y aguacate", comida: "desayuno", raciones: 1, descripcion: "Dos rebanadas de pan integral con aguacate y dos huevos.",
+    ingredientes: [ing("Pan integral", 80), ing("Huevo", 120), ing("Aguacate", 60)] },
+  { nombre: "Avena con plátano", comida: "desayuno", raciones: 1, descripcion: "Copos de avena con leche y plátano.",
+    ingredientes: [ing("Copos de avena", 60), ing("Leche semidesnatada", 250), ing("Plátano", 120)] },
+  { nombre: "Plátano y nueces", comida: "merienda", raciones: 1, descripcion: "Un plátano y un puñado pequeño de nueces.",
+    ingredientes: [ing("Plátano", 120), ing("Nueces", 15)] },
+];
