@@ -10,37 +10,178 @@ import Pestanas, { usePestana } from "./Pestanas.jsx";
 const fmt = (n, d = 0) => (n == null ? "—" : Number(n).toLocaleString("es-ES", { maximumFractionDigits: d, minimumFractionDigits: d }));
 const fechaCorta = (f) => new Date(`${f}T12:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
 
-// ── Rango ──
-function Rango({ juego }) {
-  const r = juego.rango;
+// ── Cursus honorum: la columna de rangos (como en la web pública) ──
+// Éntasis del fuste: fracción que se estrecha cada lado según la altura (0 abajo, 1 arriba); es el mismo de su clip-path.
+const ENTASIS = [[0, 0], [1 / 3, 0], [0.5, 0.0066], [2 / 3, 0.0162], [5 / 6, 0.0275], [1, 0.04]];
+function estrechez(y) {
+  for (let k = 1; k < ENTASIS.length; k++) {
+    if (y <= ENTASIS[k][0]) { const a = ENTASIS[k - 1], b = ENTASIS[k]; return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]); }
+  }
+  return 0.04;
+}
+// Miles siempre con punto (9.000, como 36.000), para que los umbrales se lean igual.
+const miles = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+const sinMovimiento = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Lleva un número hasta `destino` como oro fundido (rápido al principio, suave al final); sin animar si se pide menos movimiento.
+function useSubida(destino, ms = 1700) {
+  const [v, setV] = useState(() => (sinMovimiento() ? destino : 0));
+  const actual = useRef(v);
+  useEffect(() => {
+    if (sinMovimiento()) { actual.current = destino; setV(destino); return undefined; }
+    const desde = actual.current;
+    let id = 0, t0 = null;
+    const paso = (t) => {
+      if (t0 === null) t0 = t;
+      const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3;
+      actual.current = desde + (destino - desde) * e;
+      setV(actual.current);
+      if (k < 1) id = requestAnimationFrame(paso);
+    };
+    const espera = setTimeout(() => { id = requestAnimationFrame(paso); }, 250);
+    return () => { clearTimeout(espera); cancelAnimationFrame(id); };
+  }, [destino, ms]);
+  return v;
+}
+
+function Tambores({ rangos, nivel, dorados }) {
   return (
-    <section className="rango" aria-label="Tu rango">
-      <div className="rango__insignia" aria-hidden="true">
-        <Laurel size={72} />
-        <span>{romano(r.indice + 1)}</span>
+    <ol className="columna__tambores">
+      {rangos.map((rg, j) => (
+        <li key={rg.nombre} className={`tambor${dorados && nivel >= j + 1 ? " es-dorado" : ""}${dorados && nivel > j && nivel < j + 1 ? " es-llenandose" : ""}`}>
+          <span className="tambor__nombre">{romano(j + 1)} · {rg.nombre}</span>
+          <span className="tambor__xp">{miles(rg.xp)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Columna({ juego }) {
+  const rangos = juego.rangos, n = rangos.length, r = juego.rango;
+  // El oro llena el tambor de cada rango alcanzado y va llenando el del siguiente.
+  const nivel = useSubida(Math.min(n, r.indice + 1 + (r.siguiente ? r.progreso : 0)));
+  const actual = Math.max(0, Math.min(r.indice, Math.floor(nivel + 1e-6) - 1));
+  const lado = estrechez((actual + 0.5) / n) * 100;
+  const emperador = actual === n - 1;
+  return (
+    <section className="tarjeta columna-tarjeta" aria-labelledby="t-rango">
+      <h2 id="t-rango" className="tarjeta__titulo">Cursus honorum</h2>
+      <div className="columna" style={{ "--n": n }} role="img"
+        aria-label={`Columna de rangos: eres ${r.nombre}, el ${romano(r.indice + 1)} de ${romano(n)}`}>
+        {emperador && <div className="columna__laurea" aria-hidden="true"><Laurel size={120} /></div>}
+        <svg className="columna__capitel" viewBox="0 0 300 60" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="col-toro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8a6a2e" /><stop offset=".38" stopColor="#f0d89c" /><stop offset=".7" stopColor="#c9a45c" /><stop offset="1" stopColor="#6b4f20" /></linearGradient>
+            <linearGradient id="col-escocia" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3a2616" /><stop offset=".55" stopColor="#8a6a2e" /><stop offset="1" stopColor="#c9a45c" /></linearGradient>
+            <linearGradient id="col-escocia-alta" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#3a2616" /><stop offset=".55" stopColor="#8a6a2e" /><stop offset="1" stopColor="#c9a45c" /></linearGradient>
+          </defs>
+          {/* Capitel: la basa ática reflejada (ábaco, toro, escocia y toro), con las volutas bajo el ábaco */}
+          <path d="M6 2h288" stroke="currentColor" strokeWidth="2" />
+          <path d="M22 18c-15 1-16 21-2 21 9 0 10-11 2-11M278 18c15 1 16 21 2 21-9 0-10-11-2-11" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M11 4h278v14H11z" fill="#3a2130" stroke="currentColor" strokeWidth="1.5" />
+          <rect x="25" y="19" width="250" height="13" rx="6.5" fill="url(#col-toro)" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M40 32h220v2H40z" fill="#4a2a3b" stroke="currentColor" strokeWidth="1" />
+          <path d="M43 34h214c-12 3-12 8-3 11H46c9-3 9-8-3-11z" fill="url(#col-escocia-alta)" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M60 39.5h180" stroke="currentColor" strokeOpacity=".5" />
+          <path d="M44 45h212v2H44z" fill="#4a2a3b" stroke="currentColor" strokeWidth="1" />
+          <rect x="35" y="47" width="230" height="11" rx="5.5" fill="url(#col-toro)" stroke="currentColor" strokeWidth="1.5" />
+          <path className="columna__junta" d="M42 59h216" stroke="currentColor" strokeWidth="1" />
+        </svg>
+        <div className="columna__tramo">
+          <div className="columna__fuste">
+            <Tambores rangos={rangos} nivel={nivel} dorados />
+            <div className="columna__oro" style={{ height: `${(nivel / n) * 100}%` }}><Tambores rangos={rangos} nivel={nivel} /></div>
+          </div>
+          <div className="columna__cinta" style={{ bottom: `${(actual / n) * 100}%`, left: `${lado}%`, right: `${lado}%` }} aria-hidden="true">
+            <span className="cinta__banda" />
+            <svg className="cinta__lazo" viewBox="0 0 36 44" preserveAspectRatio="xMinYMid meet">
+              <path d="M3 22c8-9 16-9 15-1-1 6-9 6-15 1zM18 21c7-7 15-4 13 2-2 5-9 3-13-2z" fill="#8f2c3f" stroke="#f0d89c" strokeWidth=".9" />
+              <path d="M16 23c1 7-1 13 3 20l4-3c-4-5-2-11-3-17M20 22c5 5 6 11 13 15l1-4c-6-3-8-8-12-12" fill="#7a1f33" stroke="#f0d89c" strokeWidth=".8" />
+              <circle cx="17.5" cy="21.5" r="3.4" fill="#a63a4d" stroke="#f0d89c" strokeWidth=".9" />
+            </svg>
+            <span className="cinta__etiqueta"><span>TU</span><span>RANGO</span></span>
+          </div>
+        </div>
+        <svg className="columna__basa" viewBox="0 0 300 60" fill="none" aria-hidden="true">
+          {/* basa ática: toro, escocia y toro sobre el plinto */}
+          <path className="columna__junta" d="M42 1h216" stroke="currentColor" strokeWidth="1" />
+          <rect x="35" y="2" width="230" height="11" rx="5.5" fill="url(#col-toro)" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M44 13h212v2H44z" fill="#4a2a3b" stroke="currentColor" strokeWidth="1" />
+          <path d="M46 15h208c-9 3-9 8 3 11H43c12-3 12-8 3-11z" fill="url(#col-escocia)" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M60 20.5h180" stroke="currentColor" strokeOpacity=".5" />
+          <path d="M40 26h220v2H40z" fill="#4a2a3b" stroke="currentColor" strokeWidth="1" />
+          <rect x="25" y="28" width="250" height="13" rx="6.5" fill="url(#col-toro)" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M11 42h278v14H11z" fill="#3a2130" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M6 58h288" stroke="currentColor" strokeWidth="2" />
+        </svg>
       </div>
-      <div className="rango__texto">
-        <p className="rango__eti">Rango</p>
-        <h2 className="rango__nombre">{r.nombre}</h2>
-        <span className="barra barra--gruesa"><span style={{ width: `${Math.round(r.progreso * 100)}%` }} /></span>
-        <p className="nota">{fmt(juego.xp)} XP{r.siguiente ? `, te faltan ${fmt(r.siguiente.xp - juego.xp)} para ${r.siguiente.nombre}` : ", la cumbre del imperio"}</p>
-      </div>
+      <p className="columna__pie"><b>{miles(juego.xp)} XP</b> · {r.siguiente ? `te faltan ${miles(r.siguiente.xp - juego.xp)} para ${r.siguiente.nombre}` : "la cima del Imperio"}</p>
     </section>
   );
 }
 
-function Virtudes({ virtudes }) {
+// ── Virtudes: el clipeus virtutis, cuatro arcos que muestran el equilibrio entre ellas ──
+const COLOR_VIRTUD = { disciplina: "var(--oro)", fortaleza: "var(--rosa)", templanza: "var(--patina)", sabiduria: "var(--lila)" };
+const CX = 110;
+const punto = (r, g) => { const a = ((g - 90) * Math.PI) / 180; return [CX + r * Math.cos(a), CX + r * Math.sin(a)]; };
+const arco = (i) => { const [x1, y1] = punto(78, i * 90 + 4), [x2, y2] = punto(78, i * 90 + 86); return `M${x1.toFixed(2)} ${y1.toFixed(2)} A78 78 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`; };
+const CLAVOS = Array.from({ length: 24 }, (_, k) => punto(101, k * 15));
+const deQue = (q) => q.charAt(0).toLowerCase() + q.slice(1);
+
+function Clipeo({ virtudes }) {
+  const [sel, setSel] = useState(0);
+  const [listo, setListo] = useState(sinMovimiento);
+  useEffect(() => {
+    if (listo) return undefined;
+    const t = setTimeout(() => setListo(true), 200);
+    return () => clearTimeout(t);
+  }, [listo]);
+  const max = Math.max(0, ...virtudes.map((v) => v.xp));
+  const v = virtudes[sel];
+  const nivel = (x) => (x.nivel ? romano(x.nivel) : "0");
   return (
-    <ul className="virtudes" aria-label="Virtudes">
-      {virtudes.map((v) => (
-        <li key={v.id} className={`virtud virtud--${v.id}`}>
-          <span className="virtud__nivel">{v.nivel ? romano(v.nivel) : "0"}</span>
-          <span className="virtud__nombre">{v.nombre}</span>
-          <span className="virtud__que">{v.que}</span>
-          <span className="virtud__xp">{fmt(v.xp)} XP</span>
-        </li>
-      ))}
-    </ul>
+    <section className="tarjeta clipeo" aria-labelledby="t-virtudes">
+      <h2 id="t-virtudes" className="tarjeta__titulo">Virtudes</h2>
+      <div className="clipeo__cuerpo">
+        <svg className="clipeo__escudo" viewBox="0 0 220 220" aria-hidden="true">
+          <circle cx={CX} cy={CX} r="104" className="clipeo__fondo" />
+          <circle cx={CX} cy={CX} r="98" fill="none" stroke="rgba(201,164,92,.35)" strokeWidth=".8" />
+          {CLAVOS.map(([x, y]) => <circle key={`${x}-${y}`} cx={x.toFixed(2)} cy={y.toFixed(2)} r="1.3" fill="rgba(227,201,142,.55)" />)}
+          {virtudes.map((x, i) => {
+            const p = max ? x.xp / max : 0;
+            return (
+              <g key={x.id} className={`clipeo__arco${i === sel ? " es-activo" : ""}`} style={{ "--c": COLOR_VIRTUD[x.id] }} onClick={() => setSel(i)}>
+                <path d={arco(i)} className="clipeo__pista" />
+                <path d={arco(i)} pathLength="100" className="clipeo__relleno"
+                  style={{ strokeDasharray: `${listo ? (p * 100).toFixed(1) : 0} 100`, opacity: p ? 0.55 + 0.45 * p : 0 }} />
+              </g>
+            );
+          })}
+          <circle cx={CX} cy={CX} r="62" fill="none" stroke="rgba(201,164,92,.3)" strokeWidth=".8" />
+          <circle cx={CX} cy={CX} r="46" fill="#3a2130" stroke="#c9a45c" strokeWidth="1.2" />
+          <g transform={`translate(${CX - 34} ${CX - 34})`} className="clipeo__laurel"><Laurel size={68} /></g>
+          <text x={CX} y={CX + 6} textAnchor="middle" className="clipeo__numeral" style={{ fill: COLOR_VIRTUD[v.id], fontSize: nivel(v).length > 3 ? 14 : nivel(v).length > 2 ? 17 : 20 }}>{nivel(v)}</text>
+        </svg>
+        <div className="clipeo__lado">
+          <ul className="clipeo__virtudes" aria-label="Virtudes">
+            {virtudes.map((x, i) => (
+              <li key={x.id}>
+                <button type="button" className="virtud-b" style={{ "--c": COLOR_VIRTUD[x.id] }} aria-pressed={i === sel} onClick={() => setSel(i)}>
+                  <span className="virtud-b__num" aria-hidden="true">{nivel(x)}</span>
+                  <span className="virtud-b__nombre">{x.nombre}</span>
+                  <span className="virtud-b__xp">{miles(x.xp)} XP</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="clipeo__texto" aria-live="polite" style={{ "--c": COLOR_VIRTUD[v.id] }}>
+            <b>{v.nombre}</b>{v.nivel ? `, nivel ${romano(v.nivel)}` : ""}: se alimenta de {deQue(v.que)}.
+            <span className="clipeo__xp">{miles(v.xp)} XP{max > 0 && v.xp < max ? ` · la mayor tiene ${miles(max)}` : max > 0 ? " · tu virtud más fuerte" : ""}</span>
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -509,8 +650,8 @@ export default function Progreso() {
           {p === "honores" && (
             <div className="progreso__rejilla">
               <div className="progreso__juego">
-                <Rango juego={d.juego} />
-                <Virtudes virtudes={d.juego.virtudes} />
+                <Columna juego={d.juego} />
+                <Clipeo virtudes={d.juego.virtudes} />
               </div>
               <Coronas coronas={d.juego.coronas} />
             </div>

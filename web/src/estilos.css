@@ -14,6 +14,7 @@
   --patina-fondo: rgba(134, 181, 162, 0.12);
   --peligro: #d98a7c;
   --rosa: #c98a8f;
+  --lila: #a9a2d0;
 
   --display: "Cinzel", "Trajan Pro", Georgia, serif;
   --texto: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
@@ -40,6 +41,7 @@
   --patina-fondo: rgba(61, 122, 99, 0.12);
   --peligro: #b0483a;
   --rosa: #9c4d55;
+  --lila: #6b5fa3;
   color-scheme: light;
 }
 :root[data-tema="claro"] body {
@@ -556,24 +558,94 @@ button.tarea:hover { background: rgba(255, 255, 255, 0.035); }
   .progreso__juego, .analisis { grid-column: 1 / -1; }
   .progreso__juego { grid-template-columns: minmax(320px, 1fr) 2fr; align-items: stretch; }
 }
-.rango { display: flex; align-items: center; gap: 18px; padding: 20px 22px; border-radius: var(--radio-m); border: 1px solid var(--vena-fuerte);
-  background: radial-gradient(120% 140% at 0% 0%, rgba(201, 164, 92, 0.16), transparent 60%), rgba(255, 255, 255, 0.03); }
-.rango__insignia { position: relative; display: grid; place-items: center; color: var(--oro); flex: none; }
-.rango__insignia span { position: absolute; top: 46%; transform: translateY(-50%); font: 600 1.125rem var(--display); color: var(--oro-claro); }
-.rango__texto { flex: 1; display: grid; gap: 6px; min-width: 0; }
-.rango__eti { font-size: 0.875rem; color: var(--hueso-3); }
-.rango__nombre { font: 500 clamp(1.75rem, 7vw, 2.25rem)/1 var(--display); color: var(--oro-claro); letter-spacing: 0.04em; }
-.virtudes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-@media (min-width: 700px) { .virtudes { grid-template-columns: repeat(4, 1fr); } }
-.virtud { display: grid; gap: 2px; padding: 14px; border-radius: var(--radio-m); background: rgba(255, 255, 255, 0.03); border: 1px solid var(--vena); border-top: 2px solid var(--c, var(--oro)); }
-.virtud--disciplina { --c: var(--oro); }
-.virtud--fortaleza { --c: var(--rosa); }
-.virtud--templanza { --c: var(--patina); }
-.virtud--sabiduria { --c: #a9a2d0; }
-.virtud__nivel { font: 500 1.5rem/1.1 var(--display); color: var(--c); }
-.virtud__nombre { font-weight: 700; }
-.virtud__que { font-size: 0.8125rem; color: var(--hueso-3); }
-.virtud__xp { font-size: 0.8125rem; color: var(--hueso-2); margin-top: 4px; font-variant-numeric: tabular-nums; }
+/* Cursus honorum: la columna de rangos (la de la web pública, con tu XP real) */
+.columna-tarjeta { justify-items: center; background: radial-gradient(120% 70% at 50% 0%, rgba(201, 164, 92, 0.1), transparent 60%), rgba(255, 255, 255, 0.03); }
+.columna-tarjeta .tarjeta__titulo { justify-self: start; }
+.columna { --ancho: 72%; --entasis: 0.04; --alto: 32px; position: relative; display: grid; justify-items: center; width: 100%; max-width: 340px; margin: 0 auto; }
+@media (min-width: 700px) { .columna { --alto: 36px; --ancho: 70%; } }
+/* El capitel encaja con el fuste ARRIBA, donde el éntasis lo ha estrechado: su base (216 de 300) = ancho × (1 − 2 × éntasis) */
+.columna__capitel { width: calc(var(--ancho) * (1 - 2 * var(--entasis)) * 300 / 216); height: auto; display: block; color: var(--oro); margin-bottom: -1px; position: relative; z-index: 5; }
+/* La basa ática arranca con el ancho del fuste abajo (216 de 300) */
+.columna__basa { width: calc(var(--ancho) * 300 / 216); height: auto; display: block; color: var(--oro); margin-top: -1px; position: relative; z-index: 5; }
+.columna__tramo { position: relative; width: var(--ancho); }
+.columna__fuste { position: relative; height: calc(var(--n) * var(--alto)); background: #38212d;
+  /* éntasis: recto el tercio de abajo y estrechándose en curva suave hasta el 4 % por lado arriba */
+  clip-path: polygon(0 100%, 0 66.7%, 0.66% 50%, 1.62% 33.3%, 2.75% 16.7%, 4% 0, 96% 0, 97.25% 16.7%, 98.38% 33.3%, 99.34% 50%, 100% 66.7%, 100% 100%); }
+/* Un solo fuste cilíndrico: luz desde la izquierda y estrías anchas y difuminadas, sin rayas finas */
+.columna__fuste::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 4;
+  background: radial-gradient(ellipse 60% 120% at 50% 50%, transparent 40%, rgba(0, 0, 0, 0.08) 100%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.12) 18%, rgba(255, 240, 210, 0.07) 38%, transparent 55%, rgba(0, 0, 0, 0.18) 78%, rgba(0, 0, 0, 0.5)),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.1) 0, rgba(255, 255, 255, 0.035) 50%, rgba(0, 0, 0, 0.1) 100%) 0 0 / calc(100% / 7) 100%; }
+.columna__tambores { position: relative; z-index: 3; display: flex; flex-direction: column-reverse; margin: 0; padding: 0; list-style: none; }
+.tambor { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--alto); padding: 0 8%;
+  color: var(--hueso-2); font-size: 0.8125rem; transition: color 0.3s; }
+.tambor.es-dorado { color: #3a2616; }
+.tambor.es-llenandose { color: var(--hueso); text-shadow: 0 1px 2px rgba(20, 8, 14, 0.85), 0 0 8px rgba(20, 8, 14, 0.55); }
+:root[data-tema="claro"] .tambor:not(.es-dorado) { color: #efe6d6; }
+.tambor__nombre { font: 600 0.875rem/1 var(--display); letter-spacing: 0.04em; white-space: nowrap; }
+.tambor__xp { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* el oro fundido: sube con la experiencia */
+.columna__oro { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; z-index: 2;
+  background: linear-gradient(180deg, #f0d89c 0, #d9b874 10px, #c9a45c 45%, #a88443); box-shadow: inset 0 2px 0 #fff4d6; }
+.columna__oro::before { content: ""; position: absolute; left: -10%; right: -10%; top: -6px; height: 14px; z-index: 1; pointer-events: none;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(255, 246, 220, 0.95), rgba(255, 236, 190, 0) 70%); filter: blur(1px); }
+.columna__oro .columna__tambores { position: absolute; left: 0; right: 0; bottom: 0; }
+.columna__oro .tambor { color: transparent; text-shadow: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .columna__oro::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(100deg, transparent 30%, rgba(255, 248, 225, 0.22) 45%, transparent 60%) 0 0 / 250% 100%; animation: brillo 4.5s ease-in-out infinite; }
+}
+@keyframes brillo { 0% { background-position: 120% 0; } 60%, 100% { background-position: -60% 0; } }
+/* la cinta del rango actual: dos bandas que abrazan su tambor, centradas en él, sin tapar el nombre */
+.columna__cinta { position: absolute; height: var(--alto); z-index: 4; pointer-events: none; transition: bottom 0.35s ease, left 0.35s ease, right 0.35s ease; }
+.cinta__banda { position: absolute; inset: 0 -3px; }
+.cinta__banda::before, .cinta__banda::after { content: ""; position: absolute; left: 0; right: 0; height: 4px; border-radius: 2px;
+  background: linear-gradient(180deg, #c25466, #7a1f33 60%, #5a1424); box-shadow: 0 0 0 1px rgba(240, 216, 156, 0.8), 0 2px 6px rgba(0, 0, 0, 0.45); }
+.cinta__banda::before { top: 1px; }
+.cinta__banda::after { bottom: 1px; }
+.cinta__lazo { position: absolute; right: -22px; top: 50%; width: 30px; height: 38px; margin-top: -19px; overflow: visible; }
+.cinta__etiqueta { position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%); display: grid; justify-items: end;
+  font: 700 0.5625rem/1.25 var(--display); letter-spacing: 0.12em; color: var(--oro-claro); white-space: nowrap; }
+.cinta__etiqueta::after { content: ""; width: 100%; min-width: 22px; height: 1px; margin-top: 3px; background: linear-gradient(90deg, transparent, var(--oro)); }
+/* la corona de laurel del Emperador, posada sobre el capitel */
+.columna__laurea { width: calc(var(--ancho) * 0.62); aspect-ratio: 1; margin-bottom: -13%; position: relative; z-index: 6; color: var(--oro);
+  filter: drop-shadow(0 0 14px rgba(227, 201, 142, 0.4)); }
+.columna__laurea .laurel { width: 100%; height: 100%; }
+@media (prefers-reduced-motion: no-preference) { .columna__laurea { animation: posarse 1.1s cubic-bezier(0.2, 0.8, 0.25, 1); } }
+@keyframes posarse { 0% { opacity: 0; transform: translateY(-48px) scale(0.9); filter: drop-shadow(0 0 0 rgba(255, 240, 200, 0)); }
+  60% { opacity: 1; transform: translateY(3px) scale(1.01); filter: drop-shadow(0 0 30px rgba(255, 240, 200, 0.85)); }
+  100% { transform: none; filter: drop-shadow(0 0 14px rgba(227, 201, 142, 0.4)); } }
+.columna__pie { text-align: center; font-variant-numeric: tabular-nums; }
+.columna__pie b { color: var(--oro-claro); font-weight: 700; }
+
+/* Virtudes: el clipeus virtutis */
+.clipeo { grid-template-rows: auto 1fr; }
+.clipeo__cuerpo { display: grid; gap: 18px; align-items: center; align-content: center; }
+@media (min-width: 560px) { .clipeo__cuerpo { grid-template-columns: minmax(200px, 320px) 1fr; gap: 32px; } }
+.clipeo__escudo { width: 100%; max-width: 300px; height: auto; margin: 0 auto; overflow: visible; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.35)); }
+.clipeo__fondo { fill: #2a1620; stroke: #c9a45c; stroke-width: 1.5; }
+.clipeo__arco { cursor: pointer; }
+.clipeo__arco path { fill: none; stroke: var(--c); stroke-width: 20; stroke-linecap: butt; transition: stroke-width 0.3s, opacity 0.3s; }
+.clipeo__pista { opacity: 0.16; }
+.clipeo__arco.es-activo .clipeo__pista { opacity: 0.28; }
+.clipeo__arco.es-activo path { stroke-width: 24; }
+.clipeo__relleno { transition: stroke-dasharray 1.2s cubic-bezier(0.2, 0.8, 0.25, 1), stroke-width 0.3s, opacity 0.3s; }
+@media (prefers-reduced-motion: reduce) { .clipeo__arco path { transition: none; } }
+.clipeo__laurel { color: #e3c98e; }
+.clipeo__numeral { font-family: var(--display); font-weight: 600; stroke: #3a2130; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+.clipeo__lado { display: grid; gap: 12px; }
+.clipeo__virtudes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.virtud-b { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px;
+  border-radius: 14px; border: 1px solid var(--vena); background: rgba(255, 255, 255, 0.02); color: var(--hueso); text-align: left; transition: border-color 0.25s, background 0.25s; }
+.virtud-b:hover { border-color: var(--c); }
+.virtud-b[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 3px 0 0 var(--c); }
+.virtud-b__num { grid-row: span 2; min-width: 2.2ch; font: 600 1.25rem/1 var(--display); color: var(--c); text-align: center; }
+.virtud-b__nombre { font-weight: 700; line-height: 1.2; }
+.virtud-b__xp { font-size: 0.8125rem; color: var(--hueso-3); font-variant-numeric: tabular-nums; }
+.clipeo__texto { min-height: 3.2em; color: var(--hueso); }
+.tarjeta .clipeo__texto { color: var(--hueso); }
+.clipeo__texto b { color: var(--c); }
+.clipeo__xp { display: block; margin-top: 2px; font-size: 0.875rem; color: var(--hueso-3); font-variant-numeric: tabular-nums; }
 
 .peso__form { display: flex; align-items: center; gap: 8px; color: var(--hueso-3); }
 .peso__form input { width: 118px; height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--vena-fuerte); background: var(--porfido); text-align: center; }
@@ -1036,7 +1108,7 @@ a.boton { text-decoration: none; color: var(--hueso); }
 :root[data-tema="claro"] .navegacion { background: rgba(250, 246, 239, 0.95); }
 :root[data-tema="claro"] .pestanas { background: linear-gradient(180deg, rgba(247, 242, 234, 0.97) 70%, rgba(247, 242, 234, 0.88)); }
 /* Modo claro: las superficies que en oscuro son un velo blanco pasan a papel con sombra leve. */
-:root[data-tema="claro"] :is(.entreno-tarjeta, .bloque, .virtud, .resumen-dia button, .opcion, .cifras-grandes > div, .plan-tarjeta, .plato, .hueco--lleno, .prevision--parada) { background: rgba(255, 255, 255, 0.7); }
+:root[data-tema="claro"] :is(.entreno-tarjeta, .bloque, .resumen-dia button, .opcion, .cifras-grandes > div, .plan-tarjeta, .plato, .hueco--lleno, .prevision--parada) { background: rgba(255, 255, 255, 0.7); }
 :root[data-tema="claro"] :is(.semana__columna, .barra, .comidas-hoy__barra, .celda--0) { background: rgba(90, 60, 30, 0.1); }
 
 /* Línea de estado bajo la fecha: racha y rango. */
