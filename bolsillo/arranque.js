@@ -14,4 +14,21 @@ export async function prepararBolsillo() {
   // Pide al navegador que no borre los datos por falta de espacio.
   navigator.storage?.persist?.().catch(() => {});
   raiz.innerHTML = "";
+  contar();
+}
+
+// Contador anónimo (GoatCounter, sin cookies ni datos personales): solo la ruta. «/app/» cada vez que se abre y
+// «/app/instalada» una única vez por móvil, la primera que se abre ya instalada. Respeta «No rastrear».
+const CONTADOR = "https://aurelia-alonsovine.goatcounter.com/count";
+function contar() {
+  try {
+    if (navigator.doNotTrack === "1" || location.hostname !== "aurelia.alonsovine.com") return;
+    const ping = (ruta) => { new Image().src = `${CONTADOR}?p=${encodeURIComponent(ruta)}&rnd=${Math.random().toString(36).slice(2)}`; };
+    ping("/app/");
+    const instalada = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (instalada && !localStorage.getItem("aurelia-instalacion-contada")) {
+      localStorage.setItem("aurelia-instalacion-contada", "1");
+      ping("/app/instalada");
+    }
+  } catch { /* contar nunca debe romper la app */ }
 }
