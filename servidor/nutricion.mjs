@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { ErrorUso, texto, numero } from "./api.mjs";
 import { leerAjuste, guardarAjuste } from "./db.mjs";
 import { fechaLocal, sumarDias } from "./hoy.mjs";
-import { analizarFoto, modoIA, SinIA } from "./vision.mjs";
+import { analizarFoto, analizarTexto, modoIA, SinIA } from "./vision.mjs";
 
 const ESQUEMA = `
 CREATE TABLE IF NOT EXISTS alimentos (
@@ -81,8 +81,12 @@ const deOff = (p) => {
   };
 };
 
-export function crearNutricion(db, dirDatos, { analizarImagen = analizarFoto, buscarFuera = fetch } = {}) {
+export function crearNutricion(db, dirDatos, { analizarImagen = analizarFoto, analizarDescripcion = analizarTexto, buscarFuera = fetch } = {}) {
   db.exec(ESQUEMA);
+  if (!db.prepare("PRAGMA table_info(registro_comida)").all().some((c) => c.name === "plato_id")) db.exec("ALTER TABLE registro_comida ADD COLUMN plato_id INTEGER");
+  // unidad_g: los gramos de una ración tal como se apuntó la primera vez (2 biscotes = 20 g, una cerveza = 330 g).
+  // gramos / unidad_g son las raciones que llevas; NULL en lo antiguo = una ración.
+  if (!db.prepare("PRAGMA table_info(registro_comida)").all().some((c) => c.name === "unidad_g")) db.exec("ALTER TABLE registro_comida ADD COLUMN unidad_g REAL");
   const dirFotos = path.join(dirDatos, "fotos");
 
   const comidas = () => leerAjuste(db, "comidas", COMIDAS_DEFECTO);
@@ -132,7 +136,8 @@ export function crearNutricion(db, dirDatos, { analizarImagen = analizarFoto, bu
 
   // ── Registro ──
   function dia(fecha) {
-    const items = db.prepare("SELECT * FROM registro_comida WHERE fecha = ? ORDER BY id").all(fecha);
+    const items = db.prepare("SELECT * FROM registro_comida WHERE fecha = ? ORDER BY id").all(fecha)
+      .map((x) => ({ ...x, unidad_g: x.unidad_g ?? x.gramos, raciones: Math.round((x.gramos / (x.unidad_g ?? x.gramos)) * 100) / 100 }));
     const totales = Object.fromEntries(NUTRIENTES.map((k) => [k, r1(items.reduce((a, x) => a + x[k], 0))]));
     return { fecha, comidas: comidas(), items, totales, objetivos: objetivos() };
   }
@@ -154,6 +159,35 @@ export function crearNutricion(db, dirDatos, { analizarImagen = analizarFoto, bu
     return fecha;
   }
 
+  // Lo mismo, en la misma comida y con la misma ración, suma raciones en su fila en vez de duplicarse.
+  function sumarOInsertar(fecha, comida, nombre, gramos, v, alimentoId, origen, foto, platoId = null) {
+    const ya = db.prepare(`SELECT * FROM registro_comida WHERE fecha = ? AND comida = ? AND nombre = ? AND COALESCE(alimento_id, 0) = ? AND COALESCE(plato_id, 0) = ?
+      AND ABS(COALESCE(unidad_g, gramos) - ?) < 0.05 ORDER BY id DESC LIMIT 1`).get(fecha, comida, nombre, alimentoId || 0, platoId || 0, gramos);
+    if (ya) {
+      db.prepare(`UPDATE registro_comida SET unidad_g = ?, gramos = ?, ${NUTRIENTES.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`)
+        .run(ya.unidad_g ?? ya.gramos, r1(ya.gramos + gramos), ...NUTRIENTES.map((k) => r1(ya[k] + v[k])), ya.id);
+      return ya.id;
+    }
+    return Number(db.prepare(`INSERT INTO registro_comida (fecha, comida, nombre, gramos, unidad_g, ${NUTRIENTES.join(", ")}, alimento_id, origen, foto, plato_id)
+      VALUES (?, ?, ?, ?, ?, ${NUTRIENTES.map(() => "?").join(", ")}, ?, ?, ?, ?)`)
+      .run(fecha, comida, nombre, gramos, gramos, ...NUTRIENTES.map((k) => v[k]), alimentoId, origen, foto, platoId).lastInsertRowid);
+  }
+
+  // Cambiar las raciones de lo apuntado: «de esto me tomo otra». Los nutrientes se escalan con la cantidad.
+  function cambiarRaciones(id, b) {
+    const x = db.prepare("SELECT * FROM registro_comida WHERE id = ?").get(id);
+    if (!x) throw new ErrorUso("Ese registro no existe", 404);
+    const unidad = x.unidad_g ?? x.gramos;
+    const actuales = x.gramos / unidad;
+    const raciones = b.sumar != null ? actuales + (numero(b.sumar, "Raciones", -50, 50) ?? 0) : numero(b.raciones, "Raciones", 0, 50);
+    if (raciones == null || !(raciones >= 0.25)) throw new ErrorUso("Menos de un cuarto de ración no vale: si no lo comiste, quítalo");
+    if (raciones > 50) throw new ErrorUso("Más de 50 raciones no parece real");
+    const gramos = unidad * raciones, f = gramos / x.gramos;
+    db.prepare(`UPDATE registro_comida SET unidad_g = ?, gramos = ?, ${NUTRIENTES.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`)
+      .run(unidad, r1(gramos), ...NUTRIENTES.map((k) => r1(x[k] * f)), id);
+    return dia(x.fecha);
+  }
+
   function usar(alimentoId) {
     db.prepare("UPDATE alimentos SET usos = usos + 1, ultimo_uso = datetime('now','localtime') WHERE id = ?").run(alimentoId);
   }
@@ -166,11 +200,11 @@ export function crearNutricion(db, dirDatos, { analizarImagen = analizarFoto, bu
       const a = db.prepare("SELECT * FROM alimentos WHERE id = ?").get(numero(b.alimento_id, "Alimento", 1));
       if (!a) throw new ErrorUso("Ese alimento no existe", 404);
       const v = escalar(a, gramos);
-      insertar.run(fecha, b.comida, a.marca ? `${a.nombre} (${a.marca})` : a.nombre, gramos, ...NUTRIENTES.map((k) => v[k]), a.id, a.origen, null);
+      sumarOInsertar(fecha, b.comida, a.marca ? `${a.nombre} (${a.marca})` : a.nombre, gramos, v, a.id, a.origen, null);
       usar(a.id);
     } else {
       const v = valores(b);
-      insertar.run(fecha, b.comida, texto(b.nombre, "el nombre"), gramos, ...NUTRIENTES.map((k) => v[k]), null, b.origen === "ia" ? "ia" : "manual", null);
+      sumarOInsertar(fecha, b.comida, texto(b.nombre, "el nombre"), gramos, v, null, b.origen === "ia" ? "ia" : "manual", null);
     }
     return dia(fecha);
   }
@@ -208,8 +242,11 @@ export function crearNutricion(db, dirDatos, { analizarImagen = analizarFoto, bu
     const gramos = numero(b.gramos, "Cantidad", 0.1, 5000) ?? x.gramos;
     const f = gramos / x.gramos;
     const comida = b.comida && comidas().some((c) => c.id === b.comida) ? b.comida : x.comida;
-    db.prepare(`UPDATE registro_comida SET gramos = ?, comida = ?, ${NUTRIENTES.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`)
-      .run(gramos, comida, ...NUTRIENTES.map((k) => r1(x[k] * f)), id);
+    // Con una sola ración, cambiar los gramos es corregir la ración; con varias, la ración se queda y cambian las raciones.
+    const unidad = x.unidad_g ?? x.gramos;
+    const nuevaUnidad = Math.abs(x.gramos - unidad) < 0.05 ? gramos : unidad;
+    db.prepare(`UPDATE registro_comida SET gramos = ?, unidad_g = ?, comida = ?, ${NUTRIENTES.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`)
+      .run(gramos, nuevaUnidad, comida, ...NUTRIENTES.map((k) => r1(x[k] * f)), id);
     return dia(x.fecha);
   }
 
@@ -283,7 +320,55 @@ export function crearNutricion(db, dirDatos, { analizarImagen = analizarFoto, bu
   }
 
   // ── Fotos ──
+  // Un plato descrito con palabras: Claude lo desglosa y se le busca una foto (producto en Open Food Facts o plato en Wikipedia).
+  async function analizarDescrito(b) {
+    const descripcion = texto(b.descripcion, "la descripción", 400);
+    const correccion = texto(b.correccion, "la corrección", 300, true) || "";
+    const anterior = b.anterior ? limpiarAnterior(b.anterior) : null;
+    let r;
+    try { r = await analizarDescripcion(descripcion, { anterior, correccion }); }
+    catch (e) { throw new ErrorUso(e.message, e instanceof SinIA ? 503 : 502); }
+    const previa = b.foto && /^[\w-]+\/[\w-]+\.jpg$/.test(b.foto) && fs.existsSync(path.join(dirFotos, b.foto)) ? b.foto : null;
+    const foto = previa || (r.alimentos.length ? await fotoDe(r.busqueda || r.alimentos[0].nombre, r.tipo === "producto") : null);
+    return { ...r, foto, descripcion };
+  }
+  async function bajarJpeg(url) {
+    if (!/^https:\/\/[\w.-]+\.(wikimedia|wikipedia|openfoodfacts)\.org\//.test(url || "")) return null;
+    const r = await buscarFuera(url, { headers: { "user-agent": AGENTE }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return null;
+    const buf = Buffer.from(await r.arrayBuffer());
+    return buf.length < 3_000_000 && buf[0] === 0xff && buf[1] === 0xd8 ? buf : null;
+  }
+  async function fotoDe(busqueda, producto) {
+    const q = String(busqueda || "").trim().slice(0, 60);
+    if (!q) return null;
+    const candidatas = [];
+    try {
+      if (producto) {
+        const d = await (await buscarFuera(`${OFF}/cgi/search.pl?${new URLSearchParams({ search_terms: q, search_simple: 1, action: "process", json: 1, page_size: 3, fields: "image_front_small_url,image_front_url" })}`,
+          { headers: { "user-agent": AGENTE }, signal: AbortSignal.timeout(7000) })).json();
+        for (const p of d.products || []) candidatas.push(p.image_front_url || p.image_front_small_url);
+      }
+      const w = await (await buscarFuera(`https://es.wikipedia.org/w/api.php?${new URLSearchParams({ action: "query", format: "json", generator: "search", gsrsearch: q, gsrlimit: 3, gsrnamespace: 0, prop: "pageimages", piprop: "thumbnail", pithumbsize: 480 })}`,
+        { headers: { "user-agent": AGENTE }, signal: AbortSignal.timeout(7000) })).json();
+      const paginas = Object.values(w.query?.pages || {}).sort((a, b) => a.index - b.index);
+      for (const p of paginas) if (p.thumbnail?.source) candidatas.push(p.thumbnail.source);
+    } catch { /* sin foto: el plato vale igual */ }
+    for (const url of candidatas) {
+      try {
+        const buf = await bajarJpeg(url);
+        if (!buf) continue;
+        const mes = fechaLocal().slice(0, 7), nombre = `${mes}/${crypto.randomUUID()}.jpg`;
+        fs.mkdirSync(path.join(dirFotos, mes), { recursive: true });
+        fs.writeFileSync(path.join(dirFotos, nombre), buf);
+        return nombre;
+      } catch { /* la siguiente */ }
+    }
+    return null;
+  }
+
   async function analizar(b) {
+    if (b.descripcion) return analizarDescrito(b);
     // Reanalizar: misma foto ya guardada, con el análisis anterior y la corrección del usuario.
     const reusar = b.foto && /^[\w-]+\/[\w-]+\.jpg$/.test(b.foto) ? b.foto : null;
     let img, nombre;
@@ -332,6 +417,24 @@ export function crearNutricion(db, dirDatos, { analizarImagen = analizarFoto, bu
     fs.createReadStream(archivo).pipe(res);
   }
 
+  // Lo último apuntado (un registro por nombre), para volver a ponerlo de un toque.
+  function recientes() {
+    return db.prepare(`SELECT r.* FROM registro_comida r JOIN (SELECT nombre, MAX(id) id, COUNT(*) veces FROM registro_comida
+      WHERE fecha >= ? GROUP BY nombre) u ON u.id = r.id ORDER BY r.id DESC LIMIT 12`).all(sumarDias(fechaLocal(), -60));
+  }
+  // Repetir un registro (otra cerveza): mismo alimento y cantidad, en la fecha y comida que se pida.
+  function repetir(id, b) {
+    const x = db.prepare("SELECT * FROM registro_comida WHERE id = ?").get(id);
+    if (!x) throw new ErrorUso("Ese registro no existe", 404);
+    const fecha = b.fecha ? validarDestino({ fecha: b.fecha, comida: b.comida || x.comida }) : x.fecha;
+    const comida = b.comida && comidas().some((c) => c.id === b.comida) ? b.comida : x.comida;
+    // Sin cantidad, una ración (la que se apuntó), no todo lo que llevaba ese registro.
+    const gramos = numero(b.gramos, "Cantidad", 0.1, 5000) ?? (x.unidad_g ?? x.gramos), f = gramos / x.gramos;
+    sumarOInsertar(fecha, comida, x.nombre, gramos, Object.fromEntries(NUTRIENTES.map((k) => [k, r1(x[k] * f)])), x.alimento_id, x.origen, x.foto, x.plato_id ?? null);
+    if (x.alimento_id) usar(x.alimento_id);
+    return dia(fecha);
+  }
+
   // ── Comidas guardadas ──
   function guardarComida(b) {
     const fecha = validarDestino(b);
@@ -368,6 +471,9 @@ export function crearNutricion(db, dirDatos, { analizarImagen = analizarFoto, bu
     ["POST", /^\/api\/comida\/lote$/, (req, url, b) => anadirLote(b)],
     ["POST", /^\/api\/comida\/copiar$/, (req, url, b) => copiar(b)],
     ["PUT", /^\/api\/comida\/registro\/(\d+)$/, (req, url, b, m) => editar(n(m), b)],
+    ["PUT", /^\/api\/comida\/registro\/(\d+)\/raciones$/, (req, url, b, m) => cambiarRaciones(n(m), b)],
+    ["POST", /^\/api\/comida\/registro\/(\d+)\/repetir$/, (req, url, b, m) => repetir(n(m), b)],
+    ["GET", /^\/api\/comida\/recientes$/, () => ({ lista: recientes() })],
     ["DELETE", /^\/api\/comida\/registro\/(\d+)$/, (req, url, b, m) => {
       const x = db.prepare("SELECT * FROM registro_comida WHERE id = ?").get(n(m));
       if (!x) throw new ErrorUso("Ese registro no existe", 404);
@@ -389,7 +495,7 @@ export function crearNutricion(db, dirDatos, { analizarImagen = analizarFoto, bu
     ["GET", /^\/api\/fotos\/(.+)$/, foto, true],
     // Borrador descartado: la foto se borra si ningún registro la usa.
     ["DELETE", /^\/api\/fotos\/([\w-]+\/[\w-]+\.jpg)$/, (req, url, b, m) => {
-      if (!db.prepare("SELECT 1 FROM registro_comida WHERE foto = ?").get(m[1])) fs.rmSync(path.join(dirFotos, m[1]), { force: true });
+      if (!db.prepare("SELECT 1 FROM registro_comida WHERE foto = ?").get(m[1]) && !db.prepare("SELECT 1 FROM platos WHERE foto = ?").get(m[1])) fs.rmSync(path.join(dirFotos, m[1]), { force: true });
       return { ok: true };
     }],
     ["GET", /^\/api\/alimentos$/, (req, url) => ({ lista: buscarLocal((url.searchParams.get("q") || "").trim()) })],
@@ -408,5 +514,5 @@ export function crearNutricion(db, dirDatos, { analizarImagen = analizarFoto, bu
     ["POST", /^\/api\/comidas-guardadas\/usar$/, (req, url, b) => usarGuardada(b)],
     ["DELETE", /^\/api\/comidas-guardadas\/(\d+)$/, (req, url, b, m) => { db.prepare("DELETE FROM comidas_guardadas WHERE id = ?").run(n(m)); return { ok: true }; }],
   ];
-  return { rutas, objetivos, resumenDias, pesoActual, perfil, dia };
+  return { rutas, objetivos, resumenDias, pesoActual, perfil, dia, sumarOInsertar };
 }

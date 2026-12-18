@@ -3,7 +3,7 @@ import * as webpush from "web-push";
 import fs from "node:fs";
 import path from "node:path";
 import { agruparRegistros, cumplido, fechaLocal, diaDe, tocaEl, sumarDias } from "./hoy.mjs";
-import { leerAjuste, guardarAjuste, ajustePeso, PESO_DEFECTO } from "./db.mjs";
+import { leerAjuste, guardarAjuste, ajustePeso, PESO_DEFECTO, seccionActiva } from "./db.mjs";
 
 export const RESUMEN_NOCHE_DEFECTO = { activo: true, hora: "22:30" };
 export const INFORME_DEFECTO = { activo: true, dia: 0, hora: "20:00" }; // domingo por la tarde
@@ -54,6 +54,7 @@ export function crearAvisos(db, dirDatos) {
   function pendientesALaHora(ahora = new Date()) {
     const fecha = diaDe(ahora);
     const hhmm = `${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
+    if (!seccionActiva(db, "rutinas")) return []; // Rutinas apagada en Ajustes: sin avisos de hábitos
     const habitos = db.prepare("SELECT * FROM habitos WHERE activo = 1").all();
     const regs = agruparRegistros(db.prepare("SELECT * FROM registros WHERE fecha >= ?").all(sumarDias(fecha, -7)));
     const falta = (h) => tocaEl(h, fecha, regs) && !cumplido(h, regs.get(h.id)?.get(fecha));
@@ -118,7 +119,9 @@ export function crearAvisos(db, dirDatos) {
   }
 
   function textoResumen(fecha = fechaLocal()) {
-    const habitos = db.prepare("SELECT * FROM habitos WHERE activo = 1 ORDER BY momento, orden, id").all();
+    // Las secciones apagadas en Ajustes no salen en el resumen.
+    const on = (s) => seccionActiva(db, s);
+    const habitos = on("rutinas") ? db.prepare("SELECT * FROM habitos WHERE activo = 1 ORDER BY momento, orden, id").all() : [];
     const rutinas = db.prepare("SELECT * FROM rutinas WHERE activa = 1").all();
     const regs = agruparRegistros(db.prepare("SELECT * FROM registros WHERE fecha >= ?").all(sumarDias(fecha, -7)));
     const tocan = habitos.filter((h) => tocaEl(h, fecha, regs));
@@ -131,10 +134,11 @@ export function crearAvisos(db, dirDatos) {
     }
     for (const h of faltan.filter((h) => !h.rutina_id)) nombres.push(h.nombre);
     const lineas = [];
-    if (!tocan.length) lineas.push("Hoy no tenías hábitos.");
+    if (!on("rutinas")) { /* sin hábitos */ }
+    else if (!tocan.length) lineas.push("Hoy no tenías hábitos.");
     else if (!nombres.length) lineas.push(`Todo hecho: ${tocan.length} de ${tocan.length}.`);
     else lineas.push(`Te falta: ${nombres.slice(0, 5).join(", ")}${nombres.length > 5 ? ` y ${nombres.length - 5} más` : ""}.`);
-    const c = datosComida?.(fecha);
+    const c = on("comida") ? datosComida?.(fecha) : null;
     if (c) {
       if (!c.items.length) lineas.push("No has apuntado nada de comida hoy.");
       else {
@@ -143,7 +147,8 @@ export function crearAvisos(db, dirDatos) {
           kcal >= 0 ? `quedan ${fmt(kcal)} kcal` : `${fmt(-kcal)} kcal de más`].join(" · ") + ".");
       }
     }
-    try { if (db.prepare("SELECT 1 FROM sesiones WHERE fin IS NOT NULL AND date(inicio, '-4 hours') = ?").get(fecha)) lineas.push("Hoy has entrenado."); } catch { /* sin módulo de entreno */ }
+    try { if (on("entreno") && db.prepare("SELECT 1 FROM sesiones WHERE fin IS NOT NULL AND date(inicio, '-4 hours') = ?").get(fecha)) lineas.push("Hoy has entrenado."); } catch { /* sin módulo de entreno */ }
+    if (!lineas.length) lineas.push("Buenas noches.");
     return { titulo: nombres.length ? "Antes de dormir" : "Día completo", cuerpo: lineas.join("\n"), etiqueta: "resumen-noche", url: "/#hoy" };
   }
 
@@ -174,7 +179,7 @@ export function crearAvisos(db, dirDatos) {
     const p = ajustePeso(db);
     if (p.aviso && hhmm === p.hora) { const a = textoPeso(diaDe(ahora)); if (a) await unaVez(`peso:${diaDe(ahora)}`, a); }
     const e = avisoEntreno();
-    if (e.activo && e.hora === hhmm && e.dias.includes(ahora.getDay())) {
+    if (e.activo && e.hora === hhmm && e.dias.includes(ahora.getDay()) && seccionActiva(db, "entreno")) {
       const a = textoEntreno();
       if (a) await unaVez(`entreno:${diaDe(ahora)}`, a);
     }

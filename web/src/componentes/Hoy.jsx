@@ -3,6 +3,8 @@ import { api, ErrorApi, marcar, vaciarCola } from "../api.js";
 import { hoyLocal, mover, titularFecha, inicialDe, useSeguirHoy, romano } from "../fechas.js";
 import Corona from "./Corona.jsx";
 import { EntrenoHoy, ComidasHoy, PesoRapido, Dominadas } from "./HoyExtra.jsx";
+import { SuenoHoy } from "./Sueno.jsx";
+import { useSecciones } from "../secciones.js";
 import { IconoCheck, IconoIzq, IconoDer, IconoMas, IconoMenos, IconoFuego } from "./Iconos.jsx";
 
 export const MOMENTOS = [
@@ -122,28 +124,28 @@ function Estado({ racha, juego, onIr }) {
   const fmt = (n) => Number(n).toLocaleString("es-ES");
   return (
     <button type="button" className="estado-dia" onClick={() => { localStorage.setItem("pestana-progreso", "honores"); onIr?.("progreso"); }}>
-      <span className={`estado-dia__racha${racha ? "" : " es-cero"}`}><IconoFuego size={15} />{racha ? `${racha} ${racha === 1 ? "día" : "días"} de racha` : "Empieza la racha hoy"}</span>
+      {racha != null && <span className={`estado-dia__racha${racha ? "" : " es-cero"}`}><IconoFuego size={15} />{racha ? `${racha} ${racha === 1 ? "día" : "días"} de racha` : "Empieza la racha hoy"}</span>}
       {juego && <span className="estado-dia__rango">{juego.rango} {romano(juego.nivel)}{juego.siguiente ? `, ${fmt(juego.faltan_xp)} XP para ${juego.siguiente}` : ""}</span>}
     </button>
   );
 }
 
 function Resumen({ r, onIr }) {
-  if (!r) return null;
-  const quedan = r.comida.objetivo_kcal ? Math.round(r.comida.objetivo_kcal - r.comida.kcal) : null;
+  if (!r || !(r.comida || r.entreno || r.peso)) return null;
+  const quedan = !r.comida ? null : r.comida.objetivo_kcal ? Math.round(r.comida.objetivo_kcal - r.comida.kcal) : null;
   const fmt = (n, d = 0) => Number(n).toLocaleString("es-ES", { maximumFractionDigits: d });
   return (
     <ul className="resumen-dia" aria-label="El resto de tu día">
-      <li><button type="button" onClick={() => onIr("comida")}>
+      {r.comida && <li><button type="button" onClick={() => onIr("comida")}>
         <span className="resumen-dia__eti">Comida</span>
         <span className={`resumen-dia__cifra${quedan < 0 ? " es-pasado" : ""}`}>{quedan == null ? "—" : fmt(Math.abs(quedan))}</span>
         <span className="resumen-dia__sub">{quedan == null ? "sin objetivo" : quedan >= 0 ? "kcal quedan" : "kcal de más"}</span>
-      </button></li>
-      <li><button type="button" onClick={() => onIr("entreno")}>
+      </button></li>}
+      {r.entreno && <li><button type="button" onClick={() => onIr("entreno")}>
         <span className="resumen-dia__eti">Gimnasio</span>
         <span className={`resumen-dia__cifra${r.entreno.gimnasio_semana >= 2 ? " es-bien" : ""}`}>{r.entreno.gimnasio_semana}<small> de 2-3</small></span>
         <span className="resumen-dia__sub">esta semana{r.entreno.casa_semana ? `, +${r.entreno.casa_semana} en casa` : ""}</span>
-      </button></li>
+      </button></li>}
       <li><button type="button" onClick={() => { localStorage.setItem("pestana-progreso", "cuerpo"); onIr("progreso"); }}>
         <span className="resumen-dia__eti">Peso</span>
         <span className="resumen-dia__cifra">{r.peso.actual ? fmt(r.peso.actual, 1) : "—"}<small> kg</small></span>
@@ -159,8 +161,9 @@ export default function Hoy({ onIr }) {
   const [dia, setDia] = useState(null);
   const [error, setError] = useState("");
   const hoy = useSeguirHoy(fecha, setFecha);
+  const on = useSecciones(); // secciones apagadas en Ajustes: no salen aquí
   const [resumen, setResumen] = useState(null);
-  useEffect(() => { api("resumen").then(setResumen).catch(() => {}); }, [version]);
+  useEffect(() => { api("resumen").then(setResumen).catch(() => {}); }, [version, on]);
   // Las marcas se envían en orden y solo la respuesta de la última se pinta (toques rápidos en + y −).
   const cola = useRef(Promise.resolve());
   const ultima = useRef(0);
@@ -220,7 +223,7 @@ export default function Hoy({ onIr }) {
             de {t.mes}
             {fecha !== hoy && <button type="button" className="enlace" onClick={() => setFecha(hoy)}>Volver a hoy</button>}
           </p>
-          {fecha === hoy && dia && <Estado racha={dia.racha} juego={resumen?.juego} onIr={onIr} />}
+          {fecha === hoy && dia && <Estado racha={on.rutinas ? dia.racha : null} juego={resumen?.juego} onIr={onIr} />}
         </div>
         <button type="button" className="redondo redondo--claro" onClick={() => setFecha(mover(fecha, 1))} disabled={fecha >= hoy} aria-label="Día siguiente"><IconoDer /></button>
       </header>
@@ -230,10 +233,10 @@ export default function Hoy({ onIr }) {
       {dia && (
         <div className="hoy__rejilla">
           <aside className="hoy__panel">
-            <Corona hechos={dia.hechos} total={dia.total} />
-            <Semana semana={dia.semana} fecha={fecha} onIr={setFecha} />
+            {on.rutinas && <Corona hechos={dia.hechos} total={dia.total} />}
+            {on.rutinas && <Semana semana={dia.semana} fecha={fecha} onIr={setFecha} />}
             {fecha === hoy && onIr && <Resumen r={resumen} onIr={onIr} />}
-            <Dominadas fecha={fecha} onCambio={() => setVersion((v) => v + 1)} />
+            {on.entreno && <Dominadas fecha={fecha} onCambio={() => setVersion((v) => v + 1)} />}
             <blockquote className="cita">
               <p>{dia.cita.texto}</p>
               <footer>Marco Aurelio, <cite>Meditaciones {dia.cita.libro}</cite></footer>
@@ -241,14 +244,15 @@ export default function Hoy({ onIr }) {
           </aside>
 
           <div className="hoy__listas">
-            {fecha === hoy && <EntrenoHoy onIr={onIr} />}
-            {dia.habitos.length === 0 && (
+            {fecha === hoy && on.sueno && <SuenoHoy onIr={onIr} />}
+            {fecha === hoy && on.entreno && <EntrenoHoy onIr={onIr} />}
+            {on.rutinas && dia.habitos.length === 0 && (
               <div className="vacio">
                 <p>No tienes nada programado para este día.</p>
                 <button type="button" className="boton" onClick={() => onIr("rutinas")}>Crear una rutina</button>
               </div>
             )}
-            {MOMENTOS.map((m) => {
+            {on.rutinas && MOMENTOS.map((m) => {
               const delMomento = dia.habitos.filter((h) => h.momento === m.id);
               if (!delMomento.length) return null;
               const rutinas = dia.rutinas.filter((r) => delMomento.some((h) => h.rutina_id === r.id));
@@ -267,7 +271,7 @@ export default function Hoy({ onIr }) {
                 </section>
               );
             })}
-            <ComidasHoy fecha={fecha} onCambio={() => setVersion((v) => v + 1)} />
+            {on.comida && <ComidasHoy fecha={fecha} onCambio={() => setVersion((v) => v + 1)} />}
             {fecha === hoy && <PesoRapido onCambio={() => setVersion((v) => v + 1)} />}
           </div>
         </div>

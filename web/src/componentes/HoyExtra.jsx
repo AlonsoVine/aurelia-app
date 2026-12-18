@@ -1,7 +1,7 @@
 // Lo que Hoy trae de las otras secciones: el entreno que toca y las comidas del día.
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { Anadir, Foto } from "./Comida.jsx";
+import { Anadir, Foto, EditarItem, otraRacion, fmtRaciones } from "./Comida.jsx";
 import { Hoja } from "./Editor.jsx";
 import { ofrecerDeshacer } from "./Deshacer.jsx";
 import { FotoPlato, fmt } from "./Platos.jsx";
@@ -64,6 +64,7 @@ export function ComidasHoy({ fecha, onCambio }) {
   const [anadir, setAnadir] = useState(null);
   const [foto, setFoto] = useState(null);
   const [puesto, setPuesto] = useState(null);
+  const [editar, setEditar] = useState(null);
   const [error, setError] = useState("");
   const cargar = useCallback(() => {
     Promise.all([api(`comida?fecha=${fecha}`), api("platos"), api("preferencias")])
@@ -116,7 +117,8 @@ export function ComidasHoy({ fecha, onCambio }) {
                 <ul className="hueco__items">
                   {items.map((x) => (
                     <li key={x.id}>
-                      <span className="hueco__item">{x.nombre}</span><span className="hueco__item-kcal">{fmt(x.kcal)}</span>
+                      <button type="button" className="hueco__item" onClick={() => setEditar(x)}>{x.raciones !== 1 && <span className="registro__por">{fmtRaciones(x.raciones)} ×</span>}{x.nombre}</button><span className="hueco__item-kcal">{fmt(x.kcal)}</span>
+                      <button type="button" className="hueco__quitar hueco__mas-racion" onClick={() => otraRacion(x, nuevoDia).catch((e) => setError(e.message))} aria-label={`Otra ración de ${x.nombre}`} title="Otra ración"><IconoMas size={14} /></button>
                       <button type="button" className="hueco__quitar" onClick={() => quitar(x)} aria-label={`Quitar ${x.nombre}`}><IconoCerrar size={14} /></button>
                     </li>
                   ))}
@@ -140,6 +142,7 @@ export function ComidasHoy({ fecha, onCambio }) {
           );
         })}
       </ul>
+      {editar && <EditarItem item={editar} comidas={dia.comidas} onDia={nuevoDia} onCerrar={() => setEditar(null)} />}
       {foto && (
         <Hoja titulo="Foto del plato" onCerrar={() => setFoto(null)}>
           <div className="chips foto-hoy__comidas" role="group" aria-label="¿Qué comida es?">

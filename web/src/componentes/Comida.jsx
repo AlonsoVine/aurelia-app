@@ -5,7 +5,7 @@ import { Hoja } from "./Editor.jsx";
 import MisPlatos, { ListaPlatos, ComerPlato } from "./Platos.jsx";
 import Pestanas, { usePestana } from "./Pestanas.jsx";
 import { ofrecerDeshacer } from "./Deshacer.jsx";
-import { IconoIzq, IconoDer, IconoMas, IconoPapelera, IconoCamara, IconoBuscar, IconoCodigo, IconoEstrella, IconoLibro } from "./Iconos.jsx";
+import { IconoIzq, IconoDer, IconoMas, IconoPapelera, IconoCamara, IconoBuscar, IconoCodigo, IconoEstrella, IconoLibro, IconoLapiz, IconoMenos } from "./Iconos.jsx";
 
 const NUTRIENTES = ["kcal", "proteinas", "hidratos", "azucares", "grasas", "saturadas", "fibra", "sal"];
 export const MACROS = [
@@ -287,7 +287,7 @@ function ClaveApi({ onCambio }) {
   );
 }
 
-export function Foto({ comida, fecha, onGuardado, onPlato }) {
+export function Foto({ comida, fecha, onGuardado, onPlato, texto = false }) {
   const [ia, setIa] = useState(null);
   const modo = ia?.modo ?? null;
   useEffect(() => { let vale = true; modoIA().then((d) => vale && setIa(d)); return () => { vale = false; }; }, []);
@@ -301,6 +301,9 @@ export function Foto({ comida, fecha, onGuardado, onPlato }) {
   const [items, setItems] = useState([]);
   const [error, setError] = useState("");
   const [correccion, setCorreccion] = useState("");
+  const [descripcion, setDescripcion] = useState("");
+  const [aPlatos, setAPlatos] = useState(false);
+  const [nombrePlato, setNombrePlato] = useState("");
   const camara = useRef(null), galeria = useRef(null);
 
   const elegir = async (e) => {
@@ -311,11 +314,11 @@ export function Foto({ comida, fecha, onGuardado, onPlato }) {
     try { setVista(await prepararFoto(f)); } catch { setError("No puedo leer esa imagen. Prueba con otra."); }
   };
   // Cada alimento guarda sus valores por gramo para poder cambiar la cantidad.
-  const ponResultado = (r) => { setRes(r); setItems(r.alimentos.map((a) => ({ ...a, base: a.gramos, original: { ...a } }))); };
+  const ponResultado = (r) => { setRes(r); setNombrePlato(r.alimentos.length === 1 ? r.alimentos[0].nombre : r.busqueda ? r.busqueda[0].toUpperCase() + r.busqueda.slice(1) : ""); setItems(r.alimentos.map((a) => ({ ...a, base: a.gramos, original: { ...a } }))); };
   const analizar = async () => {
     setEstado("analizando"); setError("");
     try {
-      ponResultado(await api("comida/analizar", { metodo: "POST", cuerpo: { imagen: vista, comentario } }));
+      ponResultado(await api("comida/analizar", { metodo: "POST", cuerpo: texto ? { descripcion } : { imagen: vista, comentario } }));
       setEstado("listo");
     } catch (e) { setError(e.message); setEstado("listo"); }
   };
@@ -325,8 +328,9 @@ export function Foto({ comida, fecha, onGuardado, onPlato }) {
     setEstado("analizando"); setError("");
     try {
       const anterior = { nota: res.nota, alimentos: items.map((x) => ({ ...x, gramos: Number(x.gramos) })) };
-      ponResultado(await api("comida/analizar", { metodo: "POST", cuerpo: { foto: res.foto, comentario, correccion, anterior } }));
-      setComentario((c) => [c, correccion.trim()].filter(Boolean).join(". ").slice(0, 300));
+      ponResultado(await api("comida/analizar", { metodo: "POST", cuerpo: texto ? { descripcion, foto: res.foto, correccion, anterior } : { foto: res.foto, comentario, correccion, anterior } }));
+      if (texto) setDescripcion((c) => `${c}. ${correccion.trim()}`.slice(0, 400));
+      else setComentario((c) => [c, correccion.trim()].filter(Boolean).join(". ").slice(0, 300));
       setCorreccion("");
       setEstado("listo");
     } catch (e) { setError(e.message); setEstado("listo"); }
@@ -341,7 +345,9 @@ export function Foto({ comida, fecha, onGuardado, onPlato }) {
   const guardar = async () => {
     setEstado("guardando");
     try {
-      const d = await api("comida/lote", { metodo: "POST", cuerpo: { fecha, comida, foto: res.foto, items: items.map((x) => ({ ...x, gramos: Number(x.gramos) })) } });
+      const lista = items.map((x) => ({ ...x, gramos: Number(x.gramos) }));
+      const d = await api("comida/lote", { metodo: "POST", cuerpo: { fecha, comida, foto: res.foto, items: lista } });
+      if (aPlatos) await api("platos", { metodo: "POST", cuerpo: { nombre: nombrePlato.trim() || lista[0].nombre, comida, raciones: 1, foto: res.foto, descripcion: texto ? descripcion : comentario, ingredientes: lista } });
       onGuardado(d);
     } catch (e) { setError(e.message); setEstado("listo"); }
   };
@@ -358,7 +364,18 @@ export function Foto({ comida, fecha, onGuardado, onPlato }) {
           <p className="nota">Para encenderlo, pon una clave de la API de Claude (<code>ANTHROPIC_API_KEY</code>) o usa la imagen con Claude Code. Lo explica la guía de instalación.</p>
         </div>
       )}
-      {!vista && modo !== "no" && (
+      {texto && !res && modo !== "no" && (
+        <form className="foto__inicio" onSubmit={(e) => { e.preventDefault(); if (descripcion.trim()) analizar(); }}>
+          <p className="nota">Cuéntale a Claude qué has comido, con las cantidades si las sabes. Te lo desglosa, le busca una foto y luego tú lo corriges.</p>
+          <label className="campo"><span>Qué has comido</span>
+            <textarea rows={3} maxLength={400} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} disabled={estado === "analizando"}
+              placeholder="Un tercio de cerveza Águila. O: un plato de lentejas con chorizo y un trozo de pan." />
+          </label>
+          {estado === "analizando" && <p className="foto__analizando foto__analizando--texto" role="status"><span className="pulso" aria-hidden="true" />Claude está pensándolo…<small>unos 15 segundos</small></p>}
+          <div className="botones"><button type="submit" className="boton boton--primario" disabled={!descripcion.trim() || estado === "analizando"}>Analizar con Claude</button></div>
+        </form>
+      )}
+      {!texto && !vista && modo !== "no" && (
         <div className="foto__inicio">
           <p className="nota">{onPlato
             ? "Haz una foto de tu plato y cuéntale qué lleva y cómo lo haces. Claude separa los ingredientes con sus gramos; tú lo corriges y queda guardado."
@@ -393,8 +410,12 @@ export function Foto({ comida, fecha, onGuardado, onPlato }) {
       )}
       {res && (
         <div className="borrador">
+          {texto && (res.foto
+            ? <img className="borrador__foto" src={`/api/fotos/${res.foto}`} alt={`Foto de ${res.busqueda || "la comida"}`} />
+            : <p className="nota">No he encontrado una foto para esto; se guarda sin ella.</p>)}
+          {texto && estado === "analizando" && <p className="foto__analizando foto__analizando--texto" role="status"><span className="pulso" aria-hidden="true" />Claude está aplicando tu corrección…</p>}
           {res.nota && <p className="borrador__nota">{res.nota}</p>}
-          {!items.length && <p className="nota">No he encontrado comida en la foto.</p>}
+          {!items.length && <p className="nota">{texto ? "No he entendido qué comida es. Corrígelo abajo." : "No he encontrado comida en la foto."}</p>}
           <ul className="borrador__lista">
             {items.map((x, i) => (
               <li key={i} className="borrador__item">
@@ -419,9 +440,15 @@ export function Foto({ comida, fecha, onGuardado, onPlato }) {
             <button type="submit" className="boton" disabled={!correccion.trim() || estado === "analizando"}>
               {estado === "analizando" ? "Claude está revisándolo…" : "Volver a analizar"}</button>
           </form>
+          {!onPlato && items.length > 0 && (
+            <div className="borrador__platos">
+              <label className="interruptor-linea"><input type="checkbox" checked={aPlatos} onChange={(e) => setAPlatos(e.target.checked)} /> Guardarlo también en Mis platos</label>
+              {aPlatos && <label className="campo"><span>Nombre en Mis platos</span><input maxLength={80} value={nombrePlato} onChange={(e) => setNombrePlato(e.target.value)} placeholder={items[0]?.nombre} /></label>}
+            </div>
+          )}
           {error && <p className="aviso" role="alert">{error}</p>}
           <div className="formulario__pie">
-            <button type="button" className="boton" onClick={() => { api(`fotos/${res.foto}`, { metodo: "DELETE" }).catch(() => {}); setVista(null); setRes(null); setCorreccion(""); }}>Descartar</button>
+            <button type="button" className="boton" onClick={() => { if (res.foto) api(`fotos/${res.foto}`, { metodo: "DELETE" }).catch(() => {}); setVista(null); setRes(null); setCorreccion(""); }}>Descartar</button>
             {onPlato
               ? <button type="button" className="boton boton--primario" disabled={!items.length} onClick={() => onPlato({ foto: res.foto, comentario, items: items.map((x) => ({ ...x, gramos: Number(x.gramos) })) })}>Seguir con el plato</button>
               : <button type="button" className="boton boton--primario" disabled={!items.length || estado === "guardando"} onClick={guardar}>Guardar {fmt(total)} kcal</button>}
@@ -466,6 +493,7 @@ function MisComidas({ comida, fecha, onHecho }) {
 const PESTANAS = [
   { id: "platos", nombre: "Mis platos", Icono: IconoEstrella },
   { id: "foto", nombre: "Foto", Icono: IconoCamara },
+  { id: "texto", nombre: "Describir", Icono: IconoLapiz },
   { id: "buscar", nombre: "Buscar", Icono: IconoBuscar },
   { id: "codigo", nombre: "Código", Icono: IconoCodigo },
   { id: "mis", nombre: "Repetir", Icono: IconoLibro },
@@ -487,8 +515,39 @@ function PlatosParaAnadir({ comida, comidas, fecha, onDia, onCerrar }) {
       </div>
     );
   }
-  return platos.length ? <ListaPlatos platos={platos} comidas={comidas} onElegir={setPlato} compacta />
-    : <div className="vacio"><p>Aún no tienes platos guardados. Créalos en Comida › Mis platos.</p></div>;
+  return (
+    <>
+      <Recientes comida={comida} fecha={fecha} onDia={onDia} onCerrar={onCerrar} />
+      {platos.length ? <ListaPlatos platos={platos} comidas={comidas} onElegir={setPlato} compacta />
+        : <div className="vacio"><p>Aún no tienes platos guardados. Créalos en Comida › Mis platos.</p></div>}
+    </>
+  );
+}
+
+// Lo último apuntado (de foto, del buscador o descrito), para volver a ponerlo de un toque.
+function Recientes({ comida, fecha, onDia, onCerrar }) {
+  const [lista, setLista] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => { api("comida/recientes").then((d) => setLista(d.lista)).catch(() => setLista([])); }, []);
+  if (!lista?.length) return null;
+  const poner = async (x) => { try { onDia(await api(`comida/registro/${x.id}/repetir`, { metodo: "POST", cuerpo: { fecha, comida } })); onCerrar(); } catch (e) { setError(e.message); } };
+  return (
+    <div className="recientes">
+      <p className="buscar__titulo">Lo último que apuntaste</p>
+      {error && <p className="aviso" role="alert">{error}</p>}
+      <ul className="filas">
+        {lista.slice(0, 5).map((x) => (
+          <li key={x.id} className="fila fila--alimento">
+            <button type="button" className="fila__texto fila__boton" onClick={() => poner(x)}>
+              <span className="fila__nombre">{x.nombre}</span>
+              <span className="fila__sub">{fmt(x.gramos)} g, {fmt(x.kcal)} kcal</span>
+            </button>
+            <span className="fila__mas" aria-hidden="true"><IconoMas size={18} /></span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export function Anadir({ comida, comidas, fecha, onDia, onCerrar }) {
@@ -515,6 +574,7 @@ export function Anadir({ comida, comidas, fecha, onDia, onCerrar }) {
           <>
             {pestana === "platos" && <PlatosParaAnadir comida={destino} comidas={comidas} fecha={fecha} onDia={onDia} onCerrar={onCerrar} />}
             {pestana === "foto" && <Foto comida={destino} fecha={fecha} onGuardado={(d) => { onDia(d); onCerrar(); }} />}
+            {pestana === "texto" && <Foto texto comida={destino} fecha={fecha} onGuardado={(d) => { onDia(d); onCerrar(); }} />}
             {pestana === "buscar" && <Buscar onElegir={setElegido} />}
             {pestana === "codigo" && <Codigo onElegir={setElegido} />}
             {pestana === "mis" && <MisComidas comida={destino} fecha={fecha} onHecho={(d) => { onDia(d); onCerrar(); }} />}
@@ -525,11 +585,34 @@ export function Anadir({ comida, comidas, fecha, onDia, onCerrar }) {
   );
 }
 
-function EditarItem({ item, comidas, onDia, onCerrar }) {
-  const [g, setG] = useState(String(item.gramos));
-  const [comida, setComida] = useState(item.comida);
+// Raciones: «2», «1,5», «½».
+export const fmtRaciones = (r) => (r === 0.5 ? "½" : Number(r).toLocaleString("es-ES", { maximumFractionDigits: 2 }));
+// Una ración más de lo apuntado («de esto me tomo otra»), con la opción de deshacer. De ½ o 1,5 se pasa al entero siguiente.
+export async function otraRacion(x, onDia) {
+  const r = Math.floor(x.raciones ?? 1) + 1;
+  onDia(await api(`comida/registro/${x.id}/raciones`, { metodo: "PUT", cuerpo: { raciones: r } }));
+  ofrecerDeshacer(`${x.nombre}: ${fmtRaciones(r)} raciones`, async () => onDia(await api(`comida/registro/${x.id}/raciones`, { metodo: "PUT", cuerpo: { raciones: x.raciones ?? 1 } })));
+}
+
+export function EditarItem({ item: inicial, comidas, onDia, onCerrar }) {
+  // Las raciones se cambian al momento; el resto (gramos, comida) al pulsar Guardar.
+  const [item, setItem] = useState(inicial);
+  const [g, setG] = useState(String(inicial.gramos));
+  const [comida, setComida] = useState(inicial.comida);
   const [error, setError] = useState("");
+  const [enPlatos, setEnPlatos] = useState(!!inicial.plato_id);
   const f = (Number(g) || 0) / item.gramos;
+  const raciones = item.raciones ?? 1, unidad = item.unidad_g ?? item.gramos;
+  const ponerRaciones = async (r) => {
+    try {
+      const d = await api(`comida/registro/${item.id}/raciones`, { metodo: "PUT", cuerpo: { raciones: r } });
+      onDia(d);
+      const nuevo = d.items.find((x) => x.id === item.id);
+      if (nuevo) { setItem(nuevo); setG(String(nuevo.gramos)); }
+      setError("");
+    } catch (err) { setError(err.message); }
+  };
+  const menos = raciones > 1 ? Math.ceil(raciones) - 1 || 0.5 : 0.5;
   const guardar = async (e) => { e.preventDefault(); try { onDia(await api(`comida/registro/${item.id}`, { metodo: "PUT", cuerpo: { gramos: Number(g), comida } })); onCerrar(); } catch (err) { setError(err.message); } };
   const borrar = async () => {
     try {
@@ -537,13 +620,31 @@ function EditarItem({ item, comidas, onDia, onCerrar }) {
       ofrecerDeshacer(`Borrado: ${item.nombre}`, async () => onDia(await api(`comida/registro/${item.id}/restaurar`, { metodo: "POST" })));
     } catch (err) { setError(err.message); }
   };
+  const aPlatos = async () => {
+    try { await api(`platos/desde-registro/${item.id}`, { metodo: "POST", cuerpo: { comida } }); setEnPlatos(true); setError(""); }
+    catch (err) { setError(err.message); }
+  };
   return (
     <Hoja titulo={item.nombre} onCerrar={onCerrar}>
       <form className="formulario" onSubmit={guardar}>
         {item.foto && <img className="item__foto" src={`/api/fotos/${item.foto}`} alt="Foto con la que se registró" />}
+        <div className="raciones" role="group" aria-labelledby="t-raciones">
+          <span id="t-raciones" className="raciones__eti">Raciones</span>
+          <div className="raciones__control">
+            <button type="button" className="redondo" onClick={() => ponerRaciones(menos)} disabled={raciones <= 0.5} aria-label="Una ración menos"><IconoMenos size={18} /></button>
+            <strong className="raciones__cifra" aria-live="polite">{fmtRaciones(raciones)}</strong>
+            <button type="button" className="redondo" onClick={() => ponerRaciones(Math.floor(raciones) + 1)} aria-label="Una ración más"><IconoMas size={18} /></button>
+          </div>
+          <p className="nota raciones__nota">Una ración: {fmt(unidad)} g, lo que apuntaste la primera vez.</p>
+        </div>
         <div className="fila-campos">
-          <label className="campo"><span>Gramos</span><input type="number" inputMode="decimal" min="1" step="any" required value={g} onChange={(e) => setG(e.target.value)} autoFocus /></label>
+          <label className="campo"><span>Gramos en total</span><input type="number" inputMode="decimal" min="1" step="any" required value={g} onChange={(e) => setG(e.target.value)} /></label>
           <label className="campo"><span>Comida</span><select value={comida} onChange={(e) => setComida(e.target.value)}>{comidas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>
+        </div>
+        <div className="item__acciones">
+          {enPlatos
+            ? <span className="item__hecho"><IconoEstrella size={16} /> En Mis platos</span>
+            : <button type="button" className="boton boton--pequeno" onClick={aPlatos}><IconoEstrella size={16} /> Guardar en Mis platos</button>}
         </div>
         <dl className="valores">
           <div><dt>Calorías</dt><dd>{fmt(item.kcal * f)} kcal</dd></div>
@@ -683,21 +784,23 @@ export default function Comida({ onIrPerfil }) {
                   {items.length > 0 && (
                     <ul className="lista">
                       {items.map((x) => (
-                        <li key={x.id}>
+                        <li key={x.id} className="registro-fila">
                           <button type="button" className="registro" onClick={() => setEditar(x)}>
                             <span className="registro__texto">
-                              <span className="registro__nombre">{x.nombre}</span>
-                              <span className="registro__sub">{fmt(x.gramos)} g · P {fmt(x.proteinas)} · H {fmt(x.hidratos)} · G {fmt(x.grasas)}</span>
+                              <span className="registro__nombre">{x.raciones !== 1 && <span className="registro__por">{fmtRaciones(x.raciones)} ×</span>}{x.nombre}</span>
+                              <span className="registro__sub">{x.raciones !== 1 ? `${fmtRaciones(x.raciones)} × ${fmt(x.unidad_g)} g` : `${fmt(x.gramos)} g`} · P {fmt(x.proteinas)} · H {fmt(x.hidratos)} · G {fmt(x.grasas)}</span>
                             </span>
                             <span className="registro__kcal">{fmt(x.kcal)}<small> kcal</small></span>
                           </button>
+                          <button type="button" className="redondo redondo--claro registro__mas" onClick={() => otraRacion(x, setDia).catch((e) => setError(e.message))}
+                            aria-label={`Otra ración de ${x.nombre}`} title="Otra ración"><IconoMas size={18} /></button>
                         </li>
                       ))}
                     </ul>
                   )}
                   <div className="comida__acciones">
                     <button type="button" className="boton boton--pequeno" onClick={() => setAnadir(c.id)}><IconoMas size={18} /> Añadir</button>
-                    {items.length > 1 && <button type="button" className="enlace" onClick={() => setGuardar(c)}>Guardar esta comida</button>}
+                    {items.length > 0 && <button type="button" className="enlace" onClick={() => setGuardar(c)}>Guardar esta comida</button>}
                   </div>
                 </section>
               );

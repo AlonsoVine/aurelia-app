@@ -7,21 +7,26 @@ import "@fontsource/alegreya-sans/400-italic.css";
 import "@fontsource/alegreya-sans/500.css";
 import "@fontsource/alegreya-sans/700.css";
 import "./estilos.css";
+import "./sueno.css";
+import "./raciones.css";
 import Hoy from "./componentes/Hoy.jsx";
 import Ajustes from "./componentes/Ajustes.jsx";
 import Entreno from "./componentes/Entreno.jsx";
 import Comida from "./componentes/Comida.jsx";
 import Progreso from "./componentes/Progreso.jsx";
 import Rutinas from "./componentes/Rutinas.jsx";
+import Sueno from "./componentes/Sueno.jsx";
+import { cargarSecciones, useSecciones } from "./secciones.js";
 import Deshacer from "./componentes/Deshacer.jsx";
 import { aplicarTema } from "./tema.js";
-import { IconoHoy, IconoEntreno, IconoComida, IconoProgreso, IconoAjustes, IconoRutinas } from "./componentes/Iconos.jsx";
+import { IconoHoy, IconoEntreno, IconoComida, IconoProgreso, IconoAjustes, IconoRutinas, IconoLuna } from "./componentes/Iconos.jsx";
 
 const ZONAS = [
   { id: "hoy", nombre: "Hoy", Icono: IconoHoy },
-  { id: "rutinas", nombre: "Rutinas", Icono: IconoRutinas },
-  { id: "entreno", nombre: "Entreno", Icono: IconoEntreno },
-  { id: "comida", nombre: "Comida", Icono: IconoComida },
+  { id: "rutinas", nombre: "Rutinas", Icono: IconoRutinas, seccion: true },
+  { id: "entreno", nombre: "Entreno", Icono: IconoEntreno, seccion: true },
+  { id: "comida", nombre: "Comida", Icono: IconoComida, seccion: true },
+  { id: "sueno", nombre: "Sueño", Icono: IconoLuna, seccion: true },
   { id: "progreso", nombre: "Progreso", Icono: IconoProgreso },
   { id: "ajustes", nombre: "Ajustes", Icono: IconoAjustes, aparte: true },
 ];
@@ -35,6 +40,11 @@ const zonaDeUrl = () => {
 
 function App() {
   const [zona, setZona] = useState(zonaDeUrl);
+  const activas = useSecciones();
+  // Las secciones apagadas en Ajustes desaparecen de la barra; si estabas en una, vuelves a Hoy.
+  const zonas = ZONAS.filter((z) => !z.seccion || activas[z.id] !== false);
+  useEffect(() => { cargarSecciones().catch(() => {}); }, []);
+  useEffect(() => { if (!zonas.some((z) => z.id === zona)) { history.replaceState(null, "", "/"); setZona("hoy"); } }, [zona, zonas]);
   useEffect(() => {
     const f = () => setZona(zonaDeUrl());
     window.addEventListener("hashchange", f);
@@ -55,7 +65,7 @@ function App() {
           <span>Aurelia</span>
         </a>
         <ul>
-          {ZONAS.map((z) => (
+          {zonas.map((z) => (
             <li key={z.id} className={z.aparte ? "solo-escritorio" : undefined}>
               <a href={`#${z.id}`} className={`navegacion__enlace${zona === z.id ? " es-actual" : ""}`} aria-current={zona === z.id ? "page" : undefined}
                 onClick={(e) => { e.preventDefault(); ir(z.id); }}>
@@ -68,10 +78,11 @@ function App() {
       </nav>
       <main className="contenido">
         {zona === "hoy" && <Hoy onIr={ir} />}
-        {zona === "rutinas" && <Rutinas />}
+        {zona === "rutinas" && activas.rutinas && <Rutinas />}
+        {zona === "sueno" && activas.sueno && <Sueno />}
         {zona === "ajustes" && <Ajustes />}
-        {zona === "entreno" && <Entreno />}
-        {zona === "comida" && <Comida onIrPerfil={() => { ir("ajustes"); setTimeout(() => document.getElementById("perfil")?.scrollIntoView({ behavior: "smooth" }), 300); }} />}
+        {zona === "entreno" && activas.entreno && <Entreno />}
+        {zona === "comida" && activas.comida && <Comida onIrPerfil={() => { ir("ajustes"); setTimeout(() => document.getElementById("perfil")?.scrollIntoView({ behavior: "smooth" }), 300); }} />}
         {zona === "progreso" && <Progreso />}
       </main>
       <Deshacer />

@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { ErrorUso, texto, numero } from "./api.mjs";
-import { leerAjuste, guardarAjuste, ajustePeso } from "./db.mjs";
+import { leerAjuste, guardarAjuste, ajustePeso, seccionesActivas } from "./db.mjs";
+import { medias as mediasSueno } from "./sueno.mjs";
 import { ajusteDominadas } from "./dominadas.mjs";
 import { agruparRegistros, cumplido, fechaLocal, lunes, resumenDia, sumarDias, tocaEl } from "./hoy.mjs";
 import { unoRM } from "./entreno.mjs";
@@ -18,13 +19,14 @@ CREATE TABLE IF NOT EXISTS metas (
 );
 `;
 
-export const PARTES = ["cintura", "cadera", "pecho", "brazo", "muslo", "cuello"];
+// Zonas que se miden, de arriba abajo. «brazo» y «muslo» de antes pasan a bíceps y cuádriceps.
+export const PARTES = ["cuello", "pecho", "biceps", "cintura", "cadera", "gluteo", "cuadriceps", "gemelo"];
 export const RANGOS = [
   { nombre: "Tirón", xp: 0 }, { nombre: "Legionario", xp: 300 }, { nombre: "Decurión", xp: 1000 }, { nombre: "Centurión", xp: 2500 },
   { nombre: "Tribuno", xp: 5000 }, { nombre: "Legado", xp: 9000 }, { nombre: "Cónsul", xp: 15000 }, { nombre: "César", xp: 24000 },
   { nombre: "Emperador", xp: 36000 },
 ];
-export const XP = { dominadas: 15, habito: 10, diaCompleto: 25, diaComida: 15, diaTemplado: 15, sesion: 50, record: 30, peso: 10, meta: 100 };
+export const XP = { dominadas: 15, habito: 10, diaCompleto: 25, diaComida: 15, diaTemplado: 15, sesion: 50, record: 30, peso: 10, meta: 100, hito: 40 };
 
 export function rangoDe(xp) {
   let i = 0;
@@ -92,8 +94,37 @@ export function composicion(perfil, peso, medidas = {}, hoy = fechaLocal()) {
   };
 }
 
+// ── Miliarios: metas intermedias en el camino al peso ideal ──
+// Un hito cada «paso» kg entre el peso de partida y el ideal (el último, el ideal). Se da por alcanzado el primer día
+// en que la tendencia lo cruza (no una pesada suelta) y se prevé con el ritmo de la previsión. Cada uno puede llevar
+// una fecha propia para ir a tiempo o tarde.
+export const PASOS_HITO = [1, 2, 3, 5];
+export function pasoAuto(distancia) {
+  return PASOS_HITO.find((p) => distancia / p <= 8) ?? 5;
+}
+export function hitosPeso({ pesos = [], inicial, ideal, actual, porDia = null, paso = null, fechas = {}, hoy }) {
+  if (!inicial || !ideal || Math.abs(inicial - ideal) < 1) return null;
+  const baja = ideal < inicial, dist = Math.abs(inicial - ideal);
+  const p = PASOS_HITO.includes(paso) && dist / paso <= 12 ? paso : pasoAuto(dist); // más de 12 piedras no caben
+  const marcas = [];
+  for (let k = p; k < dist - 0.25; k += p) marcas.push(Math.round((baja ? inicial - k : inicial + k) * 10) / 10);
+  marcas.push(ideal);
+  const cruza = (v, kg) => (baja ? v <= kg : v >= kg);
+  const lista = marcas.map((kg, i) => {
+    const alcanzado = pesos.find((x) => cruza(x.tendencia ?? x.kg, kg))?.fecha ?? null;
+    let prevista = null;
+    if (!alcanzado && actual && porDia && Math.sign(porDia) === Math.sign(kg - actual)) prevista = sumarDias(hoy, Math.ceil((kg - actual) / porDia));
+    const meta = /^\d{4}-\d{2}-\d{2}$/.test(fechas[String(kg)] || "") ? fechas[String(kg)] : null;
+    const estado = alcanzado ? (meta && alcanzado > meta ? "tarde" : "hecho") : meta ? (meta < hoy ? "vencido" : prevista && prevista <= meta ? "a-tiempo" : prevista ? "justo" : "sin-ritmo") : "pendiente";
+    return { n: i + 1, kg, alcanzado, prevista, meta, estado, final: i === marcas.length - 1 };
+  });
+  const siguiente = lista.find((h) => !h.alcanzado) ?? null;
+  return { paso: p, auto: p !== paso, baja, lista, hechos: lista.filter((h) => h.alcanzado).length, siguiente: siguiente?.n ?? null };
+}
+
 export function crearProgreso(db, { nutricion, dirDatos = null }) {
   db.exec(ESQUEMA);
+  db.exec("UPDATE OR IGNORE medidas SET parte = 'biceps' WHERE parte = 'brazo'; UPDATE OR IGNORE medidas SET parte = 'cuadriceps' WHERE parte = 'muslo'");
 
   // ── Fotos de progreso: se guardan en datos/progreso/AAAA-MM/, nunca salen de tu servidor ──
   const dirProgreso = dirDatos ? path.join(dirDatos, "progreso") : null;
@@ -175,13 +206,20 @@ export function crearProgreso(db, { nutricion, dirDatos = null }) {
       entreno: { sesiones: ses.length, minutos: Math.round(minutos), volumen: Math.round(vol), records },
       comida: { dias: comida.length, kcal: media("kcal"), proteinas: media("proteinas"), objetivo_kcal: obj.kcal, objetivo_proteinas: obj.proteinas, dias_proteina: conProteina },
     };
+    // Sueño de la semana, si la sección existe y está encendida.
+    const on = seccionesActivas(db);
+    let noches = [];
+    try { if (on.sueno) noches = db.prepare("SELECT * FROM sueno WHERE fecha BETWEEN ? AND ? ORDER BY fecha").all(desde, hasta); } catch { /* sin módulo de sueño */ }
+    r.sueno = on.sueno ? mediasSueno(noches) : null;
     const fmt = (n, d = 0) => Number(n).toLocaleString("es-ES", { maximumFractionDigits: d });
+    const horas = (m) => `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
     const lineas = [];
-    if (r.habitos.porcentaje != null) lineas.push(`Hábitos: ${r.habitos.porcentaje} %, ${completos} ${completos === 1 ? "día completo" : "días completos"}.`);
+    if (r.habitos.porcentaje != null && on.rutinas) lineas.push(`Hábitos: ${r.habitos.porcentaje} %, ${completos} ${completos === 1 ? "día completo" : "días completos"}.`);
     if (peso) lineas.push(`Peso: ${fmt(peso.actual, 1)} kg${peso.cambio != null ? ` (${peso.cambio > 0 ? "+" : ""}${fmt(peso.cambio, 1)} en la semana)` : ""}.`);
-    lineas.push(ses.length ? `Entreno: ${ses.length} ${ses.length === 1 ? "sesión" : "sesiones"}, ${fmt(minutos)} min${records.length ? `, ${records.length} ${records.length === 1 ? "récord" : "récords"}` : ""}.` : "Entreno: ninguna sesión.");
-    lineas.push(comida.length ? `Comida: ${comida.length} de 7 días apuntados, ${fmt(r.comida.kcal)} kcal y ${fmt(r.comida.proteinas)} g de proteína de media.` : "Comida: sin apuntar.");
-    if (flojos.length) lineas.push(`A reforzar: ${flojos.map((x) => x.nombre).join(" y ")}.`);
+    if (r.sueno) lineas.push(`Sueño: ${horas(r.sueno.minutos)} de media en ${r.sueno.noches} ${r.sueno.noches === 1 ? "noche" : "noches"}${r.sueno.calidad ? `, calidad ${fmt(r.sueno.calidad, 1)} de 5` : ""}.`);
+    if (on.entreno) lineas.push(ses.length ? `Entreno: ${ses.length} ${ses.length === 1 ? "sesión" : "sesiones"}, ${fmt(minutos)} min${records.length ? `, ${records.length} ${records.length === 1 ? "récord" : "récords"}` : ""}.` : "Entreno: ninguna sesión.");
+    if (on.comida) lineas.push(comida.length ? `Comida: ${comida.length} de 7 días apuntados, ${fmt(r.comida.kcal)} kcal y ${fmt(r.comida.proteinas)} g de proteína de media.` : "Comida: sin apuntar.");
+    if (flojos.length && on.rutinas) lineas.push(`A reforzar: ${flojos.map((x) => x.nombre).join(" y ")}.`);
     r.texto = lineas.join("\n");
     return r;
   }
@@ -197,6 +235,7 @@ export function crearProgreso(db, { nutricion, dirDatos = null }) {
     const hace7 = pesos.filter((p) => p.fecha <= sumarDias(fechaLocal(), -7) && p.fecha >= sumarDias(fechaLocal(), -10)).at(-1);
     const medidas = db.prepare("SELECT * FROM medidas ORDER BY fecha").all();
     const ultima = pesos.at(-1)?.fecha ?? null;
+    const prev = prevision(pesos, actual, ideal, perfil.ritmo);
     return {
       pesos, actual, inicial, ideal, ultima,
       // Pesarse cada N días (30 por defecto): desde que toca, sigue tocando cada día hasta que te pesas.
@@ -205,10 +244,22 @@ export function crearProgreso(db, { nutricion, dirDatos = null }) {
       imc: actual && perfil.altura ? Math.round((actual / (perfil.altura / 100) ** 2) * 10) / 10 : null,
       cambio_semana: hace7 && actual ? Math.round((actual - hace7.kg) * 10) / 10 : null,
       avance: inicial && ideal && actual && inicial !== ideal ? Math.max(0, Math.min(1, (inicial - actual) / (inicial - ideal))) : null,
-      medidas, partes: PARTES,
+      medidas, partes: PARTES, cuerpo: { altura: perfil.altura, sexo: perfil.sexo },
       composicion: composicion(perfil, actual, Object.fromEntries(medidas.map((x) => [x.parte, x.cm]))),
-      prevision: prevision(pesos, actual, ideal, perfil.ritmo),
+      prevision: prev,
+      hitos: hitosPeso({ pesos, inicial, ideal, actual, porDia: prev?.por_dia, ...leerAjuste(db, "hitos", {}), hoy: fechaLocal() }),
     };
+  }
+  function guardarHitos(b) {
+    const actual = leerAjuste(db, "hitos", {});
+    const paso = PASOS_HITO.includes(Number(b.paso)) ? Number(b.paso) : null;
+    const fechas = { ...(actual.fechas || {}) };
+    if (b.kg != null) {
+      const k = String(numero(b.kg, "Peso", 30, 300));
+      if (b.fecha && /^\d{4}-\d{2}-\d{2}$/.test(b.fecha)) fechas[k] = b.fecha; else delete fechas[k];
+    }
+    guardarAjuste(db, "hitos", { paso: "paso" in b ? paso : actual.paso ?? null, fechas });
+    return datosPeso();
   }
 
   // ¿Cuándo llegas a tu objetivo? Con 10+ días de pesadas, por tu ritmo real (recta sobre la tendencia de las
@@ -228,9 +279,9 @@ export function crearProgreso(db, { nutricion, dirDatos = null }) {
     } else if (ritmoPlan) porDia = (ideal < actual ? -ritmoPlan : ritmoPlan) / 7;
     const ritmo_semana = porDia == null ? null : Math.round(porDia * 7 * 100) / 100;
     const faltan = Math.round((ideal - actual) * 10) / 10;
-    if (!porDia || Math.sign(porDia) !== Math.sign(faltan)) return { basado, ritmo_semana, faltan, fecha: null, semanas: null };
+    if (!porDia || Math.sign(porDia) !== Math.sign(faltan)) return { basado, ritmo_semana, faltan, fecha: null, semanas: null, por_dia: porDia };
     const dias = Math.ceil(faltan / porDia);
-    return { basado, ritmo_semana, faltan, fecha: sumarDias(fechaLocal(), dias), semanas: Math.round(dias / 7) };
+    return { basado, ritmo_semana, faltan, fecha: sumarDias(fechaLocal(), dias), semanas: Math.round(dias / 7), por_dia: porDia };
   }
 
   function guardarPeso(b) {
@@ -291,6 +342,7 @@ export function crearProgreso(db, { nutricion, dirDatos = null }) {
     const templados = b.comida.filter((d) => d.n >= 3 && obj.kcal && Math.abs(d.kcal - obj.kcal) <= obj.kcal * 0.1).length;
     const records = recordsPorSesion();
     const metas = db.prepare("SELECT COUNT(*) n FROM metas WHERE cerrada IS NOT NULL").get().n;
+    const hitosHechos = datosPeso().hitos?.hechos ?? 0;
     const diasDominadas = db.prepare("SELECT COUNT(*) n FROM (SELECT SUM(reps) t FROM dominadas GROUP BY fecha HAVING t >= ?)").get(ajusteDominadas(db).meta).n;
 
     // Rachas: la mejor de días completos.
@@ -301,7 +353,7 @@ export function crearProgreso(db, { nutricion, dirDatos = null }) {
       { id: "disciplina", nombre: "Disciplina", que: "Tus hábitos y rutinas", xp: hechos * XP.habito + completos * XP.diaCompleto },
       { id: "fortaleza", nombre: "Fortaleza", que: "Tus entrenos, récords y dominadas", xp: b.sesiones.length * XP.sesion + records * XP.record + diasDominadas * XP.dominadas },
       { id: "templanza", nombre: "Templanza", que: "Lo que comes", xp: diasComida * XP.diaComida + templados * XP.diaTemplado },
-      { id: "sabiduria", nombre: "Sabiduría", que: "Constancia, peso y metas", xp: b.pesos.length * XP.peso + metas * XP.meta + mejorRacha * 5 },
+      { id: "sabiduria", nombre: "Sabiduría", que: "Constancia, peso, miliarios y metas", xp: b.pesos.length * XP.peso + metas * XP.meta + hitosHechos * XP.hito + mejorRacha * 5 },
     ].map((v) => ({ ...v, nivel: nivelVirtud(v.xp) }));
     const xp = virtudes.reduce((a, v) => a + v.xp, 0);
 
@@ -347,6 +399,7 @@ export function crearProgreso(db, { nutricion, dirDatos = null }) {
       { id: "templanza-14", nombre: "Templanza", que: "14 días cerca de tus calorías", hecho: templados >= 14, progreso: Math.min(1, templados / 14) },
       { id: "kilo-1", nombre: "Primer kilo", que: "Baja 1 kg desde tu peso inicial", hecho: perdido >= 1, progreso: Math.max(0, Math.min(1, perdido)) },
       { id: "kilo-5", nombre: "Cinco kilos", que: "Baja 5 kg desde tu peso inicial", hecho: perdido >= 5, progreso: Math.max(0, Math.min(1, perdido / 5)) },
+      { id: "miliario", nombre: "Miliario", que: "Alcanza tu primer hito de peso", hecho: hitosHechos >= 1 },
       { id: "peso-ideal", nombre: "Triunfo", que: "Llega a tu peso ideal", hecho: !!(perfil.peso_ideal && pesoActual && pesoActual <= perfil.peso_ideal) },
       // Largo plazo: meses y años de constancia.
       ...escalera("racha", mejorRacha, [[365, "Año de Marco Aurelio", "365 días seguidos completos"]]),
@@ -463,6 +516,7 @@ export function crearProgreso(db, { nutricion, dirDatos = null }) {
     ["GET", /^\/api\/peso$/, () => datosPeso()],
     ["POST", /^\/api\/peso$/, (req, url, b) => guardarPeso(b)],
     ["DELETE", /^\/api\/peso\/(\d{4}-\d{2}-\d{2})$/, (req, url, b, m) => { db.prepare("DELETE FROM pesos WHERE fecha = ?").run(m[1]); return datosPeso(); }],
+    ["PUT", /^\/api\/peso\/hitos$/, (req, url, b) => guardarHitos(b)],
     ["POST", /^\/api\/medidas$/, (req, url, b) => guardarMedidas(b)],
     ["GET", /^\/api\/informe-semanal$/, (req, url) => informeSemanal(/^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("hasta") || "") ? url.searchParams.get("hasta") : fechaLocal())],
     ["GET", /^\/api\/progreso\/fotos$/, () => listarFotos()],

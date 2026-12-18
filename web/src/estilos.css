@@ -96,7 +96,7 @@ small { color: var(--hueso-3); }
   height: 100%; color: var(--hueso-3); text-decoration: none; font-size: 0.8125rem; font-weight: 500;
 }
 .navegacion__enlace.es-actual { color: var(--oro-claro); }
-.navegacion__enlace.es-actual svg { filter: drop-shadow(0 0 8px rgba(227, 201, 142, 0.45)); }
+
 
 @media (min-width: 900px) {
   .navegacion {
@@ -146,8 +146,8 @@ small { color: var(--hueso-3); }
   border-radius: 999px; border: 1px solid var(--vena-fuerte); background: transparent; color: var(--hueso); font-weight: 500;
 }
 .boton:not(:disabled):hover { border-color: var(--oro); }
-.boton--primario { background: linear-gradient(180deg, #d9b875, #b38e47); border-color: transparent; color: #24130c; font-weight: 700; }
-.boton--primario:not(:disabled):hover { filter: brightness(1.06); }
+.boton--primario { background: var(--oro); border-color: var(--oro); color: #24130c; font-weight: 700; }
+.boton--primario:not(:disabled):hover { background: var(--oro-claro); border-color: var(--oro-claro); }
 .boton--peligro { color: var(--peligro); border-color: rgba(217, 138, 124, 0.35); }
 .boton--pequeno { min-height: 34px; padding: 0 14px; font-size: 0.9375rem; }
 .botones { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -663,6 +663,9 @@ button.tarea:hover { background: rgba(255, 255, 255, 0.035); }
 .grafica__eje { fill: var(--hueso-3); font-size: 12px; font-family: var(--texto); }
 .grafica__ideal { stroke: var(--patina); stroke-dasharray: 5 5; }
 .grafica__eti { fill: var(--patina); font-size: 12px; font-family: var(--texto); }
+.grafica__hito { stroke: var(--oro); stroke-opacity: 0.35; stroke-dasharray: 1 4; stroke-linecap: round; }
+.grafica__hito.es-hecho { stroke-opacity: 0.18; }
+.grafica__hito-eti { fill: var(--oro); opacity: 0.7; font: 600 10px var(--display); }
 .grafica__punto { fill: var(--hueso-3); opacity: 0.55; }
 .grafica__linea { fill: none; stroke: var(--oro); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .grafica__vacia { padding: 30px 0; text-align: center; }
@@ -690,7 +693,7 @@ button.tarea:hover { background: rgba(255, 255, 255, 0.035); }
 .corona-logro__que { font-size: 0.8125rem; line-height: 1.3; }
 .corona-logro .barra { width: 80%; }
 .corona-logro.es-hecha { border-style: solid; border-color: rgba(201, 164, 92, 0.45); background: radial-gradient(100% 100% at 50% 0%, rgba(201, 164, 92, 0.14), transparent 70%); }
-.corona-logro.es-hecha .corona-logro__icono { color: var(--oro-claro); border-color: rgba(201, 164, 92, 0.75); box-shadow: inset 0 0 0 3px rgba(34, 18, 26, 0.9), inset 0 0 0 4px rgba(227, 201, 142, 0.3), 0 0 18px rgba(227, 201, 142, 0.25); }
+.corona-logro.es-hecha .corona-logro__icono { color: var(--oro-claro); border-color: rgba(201, 164, 92, 0.75); box-shadow: inset 0 0 0 3px rgba(34, 18, 26, 0.9), inset 0 0 0 4px rgba(227, 201, 142, 0.3); }
 .corona-logro.es-hecha .corona-logro__nombre { color: var(--oro-claro); }
 .corona-logro.es-nueva { box-shadow: 0 0 0 2px var(--oro); }
 
@@ -840,13 +843,13 @@ a.boton { text-decoration: none; color: var(--hueso); }
 .semana-plan__progreso { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .semana-plan__progreso > span:not(.semana-plan__cuenta) { width: 30px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); }
 .semana-plan__progreso .es-hecho { background: var(--patina) !important; }
-.semana-plan__progreso .es-toca { background: var(--oro) !important; box-shadow: 0 0 10px rgba(227, 201, 142, 0.5); }
+.semana-plan__progreso .es-toca { background: var(--oro) !important; }
 .semana-plan__cuenta { margin-left: 6px; font-size: 0.875rem; color: var(--hueso-2); }
 .hecho-hoy { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--radio-s); background: var(--patina-fondo); color: #cfe6dc; }
 .hecho-hoy svg { color: var(--patina); flex: none; }
 .dias-semana { display: grid; gap: 10px; }
 .dia-entreno { border-radius: var(--radio-m); border: 1px solid var(--vena); background: rgba(255, 255, 255, 0.025); overflow: hidden; }
-.dia-entreno--toca { border-color: var(--oro); background: linear-gradient(180deg, rgba(201, 164, 92, 0.1), rgba(255, 255, 255, 0.02)); box-shadow: 0 10px 30px -18px rgba(227, 201, 142, 0.6); }
+.dia-entreno--toca { border-color: var(--oro); background: linear-gradient(180deg, rgba(201, 164, 92, 0.1), rgba(255, 255, 255, 0.02)); }
 .dia-entreno--hecho { opacity: 0.75; }
 .dia-entreno__cabecera { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 12px; width: 100%; padding: 14px 14px; border: 0; background: none; text-align: left; }
 .dia-entreno__estado { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--vena-fuerte); color: var(--hueso-3); }
@@ -996,7 +999,6 @@ a.boton { text-decoration: none; color: var(--hueso); }
   display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; padding: 16px 16px 16px 18px; text-align: left;
   border-radius: var(--radio-m); border: 1px solid var(--oro); color: inherit;
   background: radial-gradient(120% 160% at 100% 0%, rgba(201, 164, 92, 0.22), transparent 55%), linear-gradient(180deg, var(--porfido-3), var(--porfido-2));
-  box-shadow: 0 14px 34px -22px rgba(227, 201, 142, 0.7);
 }
 .entreno-hoy__texto { display: grid; gap: 2px; min-width: 0; }
 .entreno-hoy__toca { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; color: var(--oro); }
@@ -1171,3 +1173,125 @@ a.boton { text-decoration: none; color: var(--hueso); }
 .compo__sub { font-size: 0.75rem; color: var(--hueso-3); line-height: 1.3; }
 .compo__ayuda { margin: 0; }
 .compo__aviso { margin: 0; font-size: 0.75rem; }
+
+/* Registro de comida: otra igual, a Mis platos, describir con texto y lo último apuntado */
+.item__acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.item__hecho { display: inline-flex; align-items: center; gap: 6px; color: var(--patina); font-size: 0.875rem; }
+.hueco__item { background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+.hueco__item:hover { color: var(--oro-claro); }
+.borrador__foto { width: 100%; max-height: 200px; object-fit: cover; border-radius: var(--radio-m); }
+.borrador__platos { display: grid; gap: 8px; }
+.interruptor-linea { display: flex; align-items: center; gap: 10px; color: var(--hueso-2); font-size: 0.9375rem; cursor: pointer; }
+.interruptor-linea input { width: 20px; height: 20px; accent-color: var(--oro); }
+.foto__analizando--texto { position: static; display: flex; align-items: center; gap: 10px; background: none; font-size: 1rem; }
+.foto__analizando--texto small { margin-left: auto; }
+.recientes { margin-bottom: 16px; }
+.fila__mas { display: grid; place-items: center; width: 36px; color: var(--hueso-3); }
+.ajustes__web { display: grid; gap: 4px; padding: 16px 18px; border-radius: var(--radio-m); border: 1px solid var(--vena-fuerte); background: rgba(255, 255, 255, 0.03); text-decoration: none; }
+.ajustes__web:hover, .ajustes__web:focus-visible { border-color: var(--oro); }
+.ajustes__web-titulo { font: 500 1.125rem var(--display); color: var(--oro-claro); }
+.ajustes__web-sub { color: var(--hueso-2); font-size: 0.875rem; }
+/* Seis formas de añadir: en el móvil, dos filas de tres */
+@media (max-width: 520px) {
+  .anadir .segmentos--ancho { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 18px; }
+  .anadir .segmentos--ancho .segmento { padding: 0 4px; }
+}
+.anadir { min-width: 0; }
+.recientes::after { content: ""; display: block; margin-top: 14px; border-bottom: 1px solid var(--vena); }
+
+/* Cuerpo a escala con el equipo del rango */
+.cuerpo { display: grid; gap: 10px; }
+.lamina { width: 100%; max-width: 560px; justify-self: center; filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.45)); }
+.lamina svg { display: block; width: 100%; height: auto; }
+.lamina .zona:focus { outline: none; }
+.lamina .zona:focus-visible rect:first-child { stroke: var(--oro); stroke-width: 1.4; }
+@media (max-width: 520px) { .lamina { width: calc(100% + 24px); margin-inline: -12px; max-width: none; } }
+.cuerpo:has(.cuerpo__zona:focus-within) .lamina { position: sticky; top: 52px; z-index: 2; background: var(--porfido-2); padding-bottom: 6px; }
+.cuerpo:has(.cuerpo__zona:focus-within) .lamina svg { max-height: 46svh; width: auto; margin-inline: auto; }
+.cuerpo__pasos { display: inline-flex; gap: 6px; }
+.cuerpo__pasos .boton { min-width: 40px; font-size: 1.125rem; }
+.cuerpo__previa { margin: 0; color: var(--patina); }
+.cuerpo__pie { text-align: center; color: var(--hueso); font-size: 0.875rem; margin: 0; }
+.cuerpo__zona { display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--radio-m); border: 1px solid var(--vena-fuerte); background: rgba(255, 255, 255, 0.03); }
+.cuerpo__cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.cuerpo__titulo { margin: 0; font: 500 1.125rem var(--display); color: var(--oro-claro); }
+.cuerpo__dato { font-variant-numeric: tabular-nums; color: var(--hueso); }
+.cuerpo__dato small { color: var(--hueso-3); }
+.cuerpo__dato small.es-bien { color: var(--patina); }
+.cuerpo__apuntar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cuerpo__apuntar input { width: 96px; height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--vena-fuerte); background: var(--porfido); color: var(--hueso); font: inherit; }
+.cuerpo__hecho { text-align: center; margin: 0; }
+.cuerpo__saber { padding: 12px 16px; border-radius: var(--radio-m); border: 1px solid var(--vena); background: rgba(255, 255, 255, 0.02); }
+.cuerpo__saber { display: grid; gap: 10px; scroll-margin-top: 64px; animation: saber-entra 0.28s ease-out; }
+@keyframes saber-entra { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .cuerpo__saber { animation: none; } }
+.lamina .info { cursor: pointer; }
+.lamina svg * { pointer-events: none; }
+.lamina [data-zona], .lamina [data-zona] *, .lamina [data-info], .lamina [data-info] * { pointer-events: auto; }
+.lamina .info:focus { outline: none; }
+.lamina .info:focus-visible circle { stroke-width: 1.6; }
+.cuerpo__saber p { margin: 0; color: var(--hueso-2); line-height: 1.6; max-width: 68ch; }
+.cuerpo__saber strong { color: var(--hueso); font-weight: 500; }
+
+/* Plan diseñado con Claude */
+.plan-ia { display: grid; gap: 4px; width: 100%; padding: 16px 18px; text-align: left; border-radius: var(--radio-m); border: 1px solid var(--oro); background: linear-gradient(135deg, rgba(201, 162, 74, 0.12), rgba(255, 255, 255, 0.02)); color: inherit; font: inherit; cursor: pointer; margin-bottom: 14px; }
+.plan-ia:hover, .plan-ia:focus-visible { background: linear-gradient(135deg, rgba(201, 162, 74, 0.2), rgba(255, 255, 255, 0.03)); }
+.plan-ia__titulo { font: 500 1.125rem var(--display); color: var(--oro-claro); }
+.plan-ia__sub { color: var(--hueso-2); font-size: 0.875rem; }
+.entrevista { display: grid; gap: 14px; }
+.entrevista__pasos { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.entrevista__pasos li { flex: 1; }
+.entrevista__pasos button { display: block; width: 100%; height: 5px; padding: 0; border: 0; border-radius: 3px; background: var(--vena); cursor: pointer; }
+.entrevista__pasos button:disabled { cursor: default; }
+.entrevista__pasos .es-hecho button { background: var(--patina); }
+.entrevista__pasos .es-actual button { background: var(--oro); }
+.entrevista__pregunta { margin: 4px 0 0; font: 500 1.3rem/1.25 var(--display); color: var(--oro-claro); }
+.entrevista__chips .chip { min-height: 44px; padding: 0 16px; font-size: 1rem; }
+.formulario__pie:has(> span:first-child) { justify-content: space-between; }
+.entrevista__pensando { display: grid; justify-items: center; gap: 6px; padding: 48px 0; text-align: center; color: var(--oro-claro); font-family: var(--display); }
+.entrevista__pensando p { margin: 0; font-size: 1.125rem; }
+.entrevista__pensando small { color: var(--hueso-3); font-family: var(--texto); }
+.borrador-plan { display: grid; gap: 12px; }
+.borrador-plan__descripcion { margin: 0; color: var(--hueso); }
+.borrador-plan__dias { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.borrador-plan__dia { padding: 12px 14px; border-radius: var(--radio-m); border: 1px solid var(--vena); background: rgba(255, 255, 255, 0.03); }
+.borrador-plan__dia h4 { margin: 0 0 8px; font: 500 1rem var(--display); color: var(--oro-claro); }
+.borrador-plan__dia ul { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.borrador-plan__dia li { display: flex; justify-content: space-between; gap: 10px; font-size: 0.9375rem; }
+.borrador-plan__ejercicio small { color: var(--hueso-3); }
+.borrador-plan__series { color: var(--hueso-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.formulario__pie--envuelve { flex-wrap: wrap; }
+
+/* Miliarios: metas intermedias de peso como piedras miliarias de una vía */
+.miliarios { display: grid; gap: 10px; margin-top: 18px; }
+.miliarios .subtitulo { display: flex; align-items: baseline; gap: 8px; }
+.miliarios .subtitulo .nota { font: 400 0.8125rem var(--texto); letter-spacing: 0; text-transform: none; }
+.miliarios__paso { display: flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--hueso-3); }
+.miliarios__paso select { padding: 4px 8px; min-height: 32px; font-size: 0.875rem; }
+.via { position: relative; height: 46px; margin: 4px 14px 0; }
+.via::before, .via__hecho { content: ""; position: absolute; left: 0; bottom: 8px; height: 4px; border-radius: 2px; }
+.via::before { right: 0; background: repeating-linear-gradient(90deg, var(--vena-fuerte) 0 10px, transparent 10px 14px); }
+.via__hecho { background: linear-gradient(90deg, var(--oro), var(--oro-claro)); }
+.via__piedra { position: absolute; bottom: 4px; width: 22px; height: 30px; margin-left: -11px; display: grid; place-items: start center; padding-top: 5px;
+  border-radius: 11px 11px 3px 3px; background: var(--porfido-3); border: 1px solid var(--vena-fuerte); }
+.via__piedra.es-hecho { background: linear-gradient(180deg, var(--oro-claro), var(--oro)); border-color: var(--oro); }
+.via__piedra.es-siguiente { border-color: var(--oro); box-shadow: 0 0 0 3px rgba(201, 164, 92, 0.18); }
+.via__piedra.es-final { width: 26px; margin-left: -13px; height: 36px; border-radius: 13px 13px 3px 3px; }
+.via__num { font: 700 9px/1 var(--display); color: var(--hueso-2); }
+.via__piedra.es-hecho .via__num { color: var(--porfido); }
+.via__tu { position: absolute; bottom: 4px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--patina); border: 2px solid var(--porfido-2); z-index: 1; }
+.miliarios__lista { display: grid; gap: 2px; }
+.miliario { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 4px; border: 0; border-radius: var(--radio-s); background: none; text-align: left; color: inherit; }
+.miliario:hover { background: rgba(255, 255, 255, 0.03); }
+.miliario__piedra { flex: none; display: grid; place-items: center; width: 34px; height: 40px; border-radius: 17px 17px 4px 4px; border: 1px solid var(--vena-fuerte);
+  background: var(--porfido-3); font: 700 0.75rem var(--display); color: var(--hueso-2); }
+.miliario.es-hecho .miliario__piedra { background: linear-gradient(180deg, var(--oro-claro), var(--oro)); border-color: var(--oro); color: var(--porfido); }
+.miliario.es-siguiente .miliario__piedra { border-color: var(--oro); color: var(--oro-claro); }
+.miliario__texto { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.miliario__kg { font-weight: 500; }
+.miliario__kg small { font-weight: 400; color: var(--hueso-3); }
+.miliario__sub { font-size: 0.875rem; color: var(--hueso-3); }
+.miliario__sub.es-bien { color: var(--patina); }
+.miliario__sub.es-aviso { color: var(--peligro); }
+.miliario__fecha { flex: none; font-size: 0.8125rem; color: var(--oro); }
+.miliario.es-hecho { opacity: 0.85; }

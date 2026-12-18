@@ -6,6 +6,8 @@ import { MACROS, prepararFoto } from "./Comida.jsx";
 import { IconoMas, IconoPapelera, IconoCheck, IconoCamara } from "./Iconos.jsx";
 import { Laurel } from "./Corona.jsx";
 import Pestanas, { usePestana } from "./Pestanas.jsx";
+import { useSecciones } from "../secciones.js";
+import Cuerpo, { ZONAS } from "./Cuerpo.jsx";
 
 const fmt = (n, d = 0) => (n == null ? "—" : Number(n).toLocaleString("es-ES", { maximumFractionDigits: d, minimumFractionDigits: d }));
 const fechaCorta = (f) => new Date(`${f}T12:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
@@ -59,8 +61,9 @@ function Tambores({ rangos, nivel, dorados }) {
 
 function Columna({ juego }) {
   const rangos = juego.rangos, n = rangos.length, r = juego.rango;
-  // El oro llena el tambor de cada rango alcanzado y va llenando el del siguiente.
-  const nivel = useSubida(Math.min(n, r.indice + 1 + (r.siguiente ? r.progreso : 0)));
+  // El oro llena solo los tambores de los rangos alcanzados: nunca sube por encima del tuyo.
+  // Lo que falta para el siguiente lo dice la línea de debajo.
+  const nivel = useSubida(Math.min(n, r.indice + 1));
   const actual = Math.max(0, Math.min(r.indice, Math.floor(nivel + 1e-6) - 1));
   const lado = estrechez((actual + 0.5) / n) * 100;
   const emperador = actual === n - 1;
@@ -186,7 +189,7 @@ function Clipeo({ virtudes }) {
 }
 
 // ── Peso ──
-function Grafica({ pesos, ideal }) {
+function Grafica({ pesos, ideal, hitos }) {
   const datos = pesos.slice(-90);
   if (datos.length < 2) return <p className="nota grafica__vacia">Con dos pesadas empiezo a dibujar tu tendencia.</p>;
   const W = 420, H = 200, m = { t: 14, r: 34, b: 24, l: 4 };
@@ -206,6 +209,9 @@ function Grafica({ pesos, ideal }) {
       {ideal && ideal >= min && ideal <= max && (
         <g><line x1={m.l} x2={W - m.r} y1={y(ideal)} y2={y(ideal)} className="grafica__ideal" /><text x={m.l + 4} y={y(ideal) - 6} className="grafica__eti">Ideal {fmt(ideal, 1)}</text></g>
       )}
+      {hitos?.lista.filter((x) => !x.final && x.kg > min && x.kg < max).map((x) => (
+        <g key={x.n}><line x1={m.l} x2={W - m.r} y1={y(x.kg)} y2={y(x.kg)} className={`grafica__hito${x.alcanzado ? " es-hecho" : ""}`} /><text x={m.l + 4} y={y(x.kg) - 4} className="grafica__hito-eti">{romano(x.n)}</text></g>
+      ))}
       {datos.map((p) => <circle key={p.fecha} cx={x(p.fecha)} cy={y(p.kg)} r="3" className="grafica__punto"><title>{`${fechaCorta(p.fecha)}: ${fmt(p.kg, 1)} kg`}</title></circle>)}
       <path d={linea} className="grafica__linea" />
       <text x={m.l} y={H - 6} className="grafica__eje">{fechaCorta(datos[0].fecha)}</text>
@@ -254,14 +260,17 @@ function Linea({ puntos, unidad, etiqueta }) {
 // ── Tu semana: el informe de los últimos 7 días ──
 function Semana() {
   const [i, setI] = useState(null);
-  useEffect(() => { api("informe-semanal").then(setI).catch(() => {}); }, []);
+  const on = useSecciones();
+  useEffect(() => { api("informe-semanal").then(setI).catch(() => {}); }, [on]);
   if (!i) return null;
   const corta = (f) => new Date(`${f}T12:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+  const horas = (m) => `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
   const datos = [
-    ["Hábitos", i.habitos.porcentaje == null ? "—" : `${i.habitos.porcentaje} %`, `${i.habitos.dias_completos} ${i.habitos.dias_completos === 1 ? "día completo" : "días completos"}`],
+    on.rutinas && ["Hábitos", i.habitos.porcentaje == null ? "—" : `${i.habitos.porcentaje} %`, `${i.habitos.dias_completos} ${i.habitos.dias_completos === 1 ? "día completo" : "días completos"}`],
     ["Peso", i.peso ? `${fmt(i.peso.actual, 1)} kg` : "—", i.peso?.cambio != null ? `${i.peso.cambio > 0 ? "+" : ""}${fmt(i.peso.cambio, 1)} en la semana` : "sin pesadas"],
-    ["Entreno", `${i.entreno.sesiones}`, i.entreno.sesiones ? `${fmt(i.entreno.minutos)} min · ${fmt(i.entreno.volumen)} kg` : "sesiones"],
-    ["Proteína", i.comida.proteinas == null ? "—" : `${fmt(i.comida.proteinas)} g`, i.comida.dias ? `media · objetivo ${fmt(i.comida.objetivo_proteinas)} g` : "sin apuntar"],
+    on.sueno && ["Sueño", i.sueno ? horas(i.sueno.minutos) : "—", i.sueno ? `media de ${i.sueno.noches} ${i.sueno.noches === 1 ? "noche" : "noches"}${i.sueno.calidad ? ` · calidad ${fmt(i.sueno.calidad, 1)}` : ""}` : "sin apuntar"],
+    on.entreno && ["Entreno", `${i.entreno.sesiones}`, i.entreno.sesiones ? `${fmt(i.entreno.minutos)} min · ${fmt(i.entreno.volumen)} kg` : "sesiones"],
+    on.comida && ["Proteína", i.comida.proteinas == null ? "—" : `${fmt(i.comida.proteinas)} g`, i.comida.dias ? `media · objetivo ${fmt(i.comida.objetivo_proteinas)} g` : "sin apuntar"],
   ];
   return (
     <section className="tarjeta" aria-labelledby="t-semana">
@@ -270,10 +279,10 @@ function Semana() {
         <span className="nota">{corta(i.desde)} – {corta(i.hasta)}</span>
       </div>
       <dl className="informe-semana">
-        {datos.map(([e, v, sub]) => <div key={e}><dt>{e}</dt><dd>{v}<small>{sub}</small></dd></div>)}
+        {datos.filter(Boolean).map(([e, v, sub]) => <div key={e}><dt>{e}</dt><dd>{v}<small>{sub}</small></dd></div>)}
       </dl>
-      {i.entreno.records.length > 0 && <p className="informe-semana__records">Récords: {i.entreno.records.map((r) => `${r.nombre} (${fmt(r.peso, 1)} kg)`).join(", ")}.</p>}
-      {i.habitos.flojos.length > 0 && <p className="nota">A reforzar: {i.habitos.flojos.map((x) => `${x.nombre} (${x.hecho} de ${x.toca})`).join(" y ")}.</p>}
+      {on.entreno && i.entreno.records.length > 0 && <p className="informe-semana__records">Récords: {i.entreno.records.map((r) => `${r.nombre} (${fmt(r.peso, 1)} kg)`).join(", ")}.</p>}
+      {on.rutinas && i.habitos.flojos.length > 0 && <p className="nota">A reforzar: {i.habitos.flojos.map((x) => `${x.nombre} (${x.hecho} de ${x.toca})`).join(" y ")}.</p>}
     </section>
   );
 }
@@ -358,7 +367,7 @@ function Medidas({ partes, onGuardado, onCerrar }) {
       <form className="formulario" onSubmit={enviar}>
         <p className="nota">En centímetros. Rellena solo las que tomes; con la cinta, por la mañana y sin apretar.</p>
         <div className="fila-campos fila-campos--estrecha">
-          {partes.map((p) => <label key={p} className="campo"><span>{p[0].toUpperCase() + p.slice(1)}</span><input type="number" inputMode="decimal" step="0.1" min="10" max="250" value={f[p] || ""} onChange={(e) => setF({ ...f, [p]: e.target.value })} /></label>)}
+          {partes.map((p) => <label key={p} className="campo"><span>{ZONAS[p] || p}</span><input type="number" inputMode="decimal" step="0.1" min="10" max="250" value={f[p] || ""} onChange={(e) => setF({ ...f, [p]: e.target.value })} /></label>)}
         </div>
         {error && <p className="aviso" role="alert">{error}</p>}
         <div className="formulario__pie"><button type="submit" className="boton boton--primario">Guardar medidas</button></div>
@@ -371,7 +380,6 @@ function Peso({ onCambio }) {
   const [d, setD] = useState(null);
   const [kg, setKg] = useState("");
   const [medidas, setMedidas] = useState(false);
-  const [parte, setParte] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => { api("peso").then(setD).catch((e) => setError(e.message)); }, []);
   if (!d) return error ? <p className="aviso" role="alert">{error}</p> : null;
@@ -382,10 +390,6 @@ function Peso({ onCambio }) {
     try { setD(await api("peso", { metodo: "POST", cuerpo: { kg: Number(String(kg).replace(",", ".")) } })); setKg(""); setError(""); onCambio(); }
     catch (err) { setError(err.message); }
   };
-  const ultMedidas = {};
-  for (const m of d.medidas) ultMedidas[m.parte] = m;
-  const primMedidas = {};
-  for (const m of [...d.medidas].reverse()) primMedidas[m.parte] = m;
 
   return (
     <>
@@ -413,33 +417,98 @@ function Peso({ onCambio }) {
           <Prevision p={d.prevision} ideal={d.ideal} />
         </div>
       )}
+      <Miliarios h={d.hitos} inicial={d.inicial} actual={d.tendencia} onGuardado={setD} />
       {!d.ideal && <p className="nota">Pon tu peso de partida y tu peso ideal en Ajustes para ver el camino.</p>}
-      <Grafica pesos={d.pesos} ideal={d.ideal} />
+      <Grafica pesos={d.pesos} ideal={d.ideal} hitos={d.hitos} />
       <div className="medidas">
         <div className="tarjeta__barra">
           <h3 className="subtitulo">Medidas</h3>
-          <button type="button" className="enlace" onClick={() => setMedidas(true)}>Apuntar medidas</button>
+          <button type="button" className="enlace" onClick={() => setMedidas(true)}>Apuntar todas</button>
         </div>
-        {Object.keys(ultMedidas).length ? (
-          <ul className="medidas__lista">
-            {d.partes.filter((p) => ultMedidas[p]).map((p) => {
-              const dif = ultMedidas[p].cm - primMedidas[p].cm;
-              const elegida = (parte || d.partes.find((x) => ultMedidas[x])) === p;
-              return <li key={p}><button type="button" className={`medida${elegida ? " es-activo" : ""}`} aria-pressed={elegida} onClick={() => setParte(p)}>
-                <span>{p}</span><strong>{fmt(ultMedidas[p].cm, 1)} cm</strong>{dif !== 0 && <small className={dif < 0 ? "es-bien" : ""}>{dif > 0 ? "+" : ""}{fmt(dif, 1)}</small>}</button></li>;
-            })}
-          </ul>
-        ) : <p className="nota">La cintura dice más que la báscula. Mídela una vez al mes.</p>}
-        {(() => {
-          const p = parte || d.partes.find((x) => ultMedidas[x]);
-          const serie = d.medidas.filter((m) => m.parte === p);
-          return serie.length >= 2 ? <Linea puntos={serie.map((m) => ({ fecha: m.fecha, v: m.cm }))} unidad="cm" etiqueta={`Evolución de ${p}`} /> : null;
-        })()}
+        <Cuerpo d={d} onGuardado={setD} Linea={Linea} />
       </div>
       {medidas && <Medidas partes={d.partes} onGuardado={setD} onCerrar={() => setMedidas(false)} />}
     </section>
     <Composicion c={d.composicion} />
     </>
+  );
+}
+
+// ── Miliarios: metas intermedias en el camino al peso ideal, como las piedras que marcaban las millas de una vía ──
+const ESTADO_HITO = {
+  hecho: (h) => `Alcanzado el ${fechaCorta(h.alcanzado)}${h.meta ? ", a tiempo" : ""}`,
+  tarde: (h) => `Alcanzado el ${fechaCorta(h.alcanzado)}, después de tu fecha (${fechaCorta(h.meta)})`,
+  "a-tiempo": (h) => `Previsto hacia el ${fechaCorta(h.prevista)}: antes de tu fecha (${fechaCorta(h.meta)})`,
+  justo: (h) => `Previsto hacia el ${fechaCorta(h.prevista)}: después de tu fecha (${fechaCorta(h.meta)})`,
+  vencido: (h) => `Tu fecha (${fechaCorta(h.meta)}) ya pasó: ponle otra`,
+  "sin-ritmo": (h) => `Tu fecha: ${fechaCorta(h.meta)} · aún sin ritmo para prever`,
+  pendiente: (h) => (h.prevista ? `Previsto hacia el ${fechaCorta(h.prevista)}` : "Sin previsión todavía"),
+};
+const TONO_HITO = { hecho: "es-bien", "a-tiempo": "es-bien", tarde: "", justo: "es-aviso", vencido: "es-aviso" };
+
+function Miliarios({ h, inicial, actual, onGuardado }) {
+  const [abierto, setAbierto] = useState(null);
+  const [fecha, setFecha] = useState("");
+  const [error, setError] = useState("");
+  if (!h) return null;
+  const enviar = async (cuerpo) => {
+    try { onGuardado(await api("peso/hitos", { metodo: "PUT", cuerpo })); setAbierto(null); setError(""); }
+    catch (e) { setError(e.message); }
+  };
+  const fin = h.lista.at(-1).kg, total = Math.abs(fin - inicial) || 1;
+  const pos = (kg) => Math.max(0, Math.min(1, Math.abs(kg - inicial) / total)) * 100;
+  const abrir = (x) => { setAbierto(x); setFecha(x.meta || ""); };
+  return (
+    <div className="miliarios">
+      <div className="tarjeta__barra">
+        <h3 className="subtitulo">Miliarios <span className="nota">{h.hechos} de {h.lista.length}</span></h3>
+        <label className="miliarios__paso">
+          <span>Uno cada</span>
+          <select value={h.auto ? "" : h.paso} onChange={(e) => enviar({ paso: e.target.value ? Number(e.target.value) : null })} aria-label="Distancia entre miliarios">
+            <option value="">{h.paso} kg (auto)</option>
+            {[1, 2, 3, 5].map((p) => <option key={p} value={p}>{p} kg</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="via" role="img" aria-label={`Camino de ${fmt(inicial, 1)} a ${fmt(fin, 1)} kg: ${h.hechos} de ${h.lista.length} miliarios alcanzados`}>
+        <span className="via__hecho" style={{ width: `${actual != null ? pos(actual) : 0}%` }} />
+        {h.lista.map((x) => (
+          <span key={x.n} className={`via__piedra${x.alcanzado ? " es-hecho" : ""}${x.n === h.siguiente ? " es-siguiente" : ""}${x.final ? " es-final" : ""}`} style={{ left: `${pos(x.kg)}%` }}>
+            <span className="via__num">{x.final ? "★" : romano(x.n)}</span>
+          </span>
+        ))}
+        {actual != null && <span className="via__tu" style={{ left: `${pos(actual)}%` }} title={`Hoy: ${fmt(actual, 1)} kg`} />}
+      </div>
+      <ul className="miliarios__lista">
+        {h.lista.map((x) => (
+          <li key={x.n}>
+            <button type="button" className={`miliario${x.alcanzado ? " es-hecho" : ""}${x.n === h.siguiente ? " es-siguiente" : ""}`} onClick={() => abrir(x)}>
+              <span className="miliario__piedra" aria-hidden="true">{x.final ? "★" : romano(x.n)}</span>
+              <span className="miliario__texto">
+                <span className="miliario__kg">{fmt(x.kg, 1)} kg{x.final && <small> · tu peso ideal</small>}{x.n === h.siguiente && <small> · el siguiente</small>}</span>
+                <span className={`miliario__sub ${TONO_HITO[x.estado] || ""}`}>{ESTADO_HITO[x.estado](x)}</span>
+              </span>
+              <span className="miliario__fecha">{x.alcanzado ? "" : x.meta ? "Cambiar fecha" : "Poner fecha"}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && !abierto && <p className="aviso" role="alert">{error}</p>}
+      {abierto && (
+        <Hoja titulo={`${abierto.final ? "Peso ideal" : `Miliario ${romano(abierto.n)}`} · ${fmt(abierto.kg, 1)} kg`} onCerrar={() => setAbierto(null)}>
+          <form className="formulario" onSubmit={(e) => { e.preventDefault(); enviar({ kg: abierto.kg, fecha }); }}>
+            {abierto.alcanzado && <p className="nota">Lo alcanzaste el {fechaLarga(abierto.alcanzado)}. Ave.</p>}
+            <label className="campo"><span>Quiero llegar el</span><input type="date" value={fecha} min={hoyLocal()} onChange={(e) => setFecha(e.target.value)} autoFocus /></label>
+            {abierto.prevista && <p className="nota">A tu ritmo llegarías hacia el {fechaLarga(abierto.prevista)}.</p>}
+            {error && <p className="aviso" role="alert">{error}</p>}
+            <div className="formulario__pie">
+              {abierto.meta && <button type="button" className="boton" onClick={() => enviar({ kg: abierto.kg, fecha: null })}>Quitar fecha</button>}
+              <button type="submit" className="boton boton--primario" disabled={!fecha}>Guardar fecha</button>
+            </div>
+          </form>
+        </Hoja>
+      )}
+    </div>
   );
 }
 
@@ -606,12 +675,13 @@ export function Mapa({ mapa }) {
 }
 
 function Analisis({ a }) {
+  const on = useSecciones(); // las secciones apagadas en Ajustes no salen en el análisis
   const obj = a.comida.objetivos;
   const maxSem = Math.max(3, ...a.entreno.semanas.map((s) => s.gimnasio + s.casa));
   const maxMus = Math.max(1, ...a.entreno.musculos.map((m) => m.series));
   return (
     <div className="analisis">
-      <section className="tarjeta" aria-labelledby="t-habitos-a">
+      {on.rutinas && <section className="tarjeta" aria-labelledby="t-habitos-a">
         <h2 id="t-habitos-a" className="tarjeta__titulo">Constancia</h2>
         <Mapa mapa={a.mapa} />
         {a.habitos.length > 0 && (
@@ -624,9 +694,9 @@ function Analisis({ a }) {
             </ul>
           </>
         )}
-      </section>
+      </section>}
 
-      <section className="tarjeta" aria-labelledby="t-comida-a">
+      {on.comida && <section className="tarjeta" aria-labelledby="t-comida-a">
         <h2 id="t-comida-a" className="tarjeta__titulo">Alimentación</h2>
         {a.comida.semana ? (
           <>
@@ -650,9 +720,9 @@ function Analisis({ a }) {
             </div>
           </>
         ) : <p className="nota">Registra tu comida unos días y aquí verás cómo vas frente a tus objetivos.</p>}
-      </section>
+      </section>}
 
-      <section className="tarjeta" aria-labelledby="t-entreno-a">
+      {on.entreno && <section className="tarjeta" aria-labelledby="t-entreno-a">
         <h2 id="t-entreno-a" className="tarjeta__titulo">Entreno</h2>
         <h3 className="subtitulo">Días por semana</h3>
         <div className="columnas columnas--semanas" role="img" aria-label="Días de entreno por semana">
@@ -673,7 +743,7 @@ function Analisis({ a }) {
             ))}
           </ul>
         ) : <p className="nota">Cuando termines sesiones verás aquí qué músculos trabajas más y cuáles olvidas.</p>}
-      </section>
+      </section>}
     </div>
   );
 }

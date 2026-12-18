@@ -1,0 +1,21 @@
+/* Raciones de lo apuntado en Comida: «+» para otra ración y contador en la ficha. Aparte de estilos.css. */
+
+/* Fila de lo apuntado: la fila abre la ficha; el «+» de al lado suma una ración. */
+.registro-fila { display: flex; align-items: center; gap: 4px; }
+.registro-fila .registro { flex: 1; min-width: 0; }
+.registro-fila .registro__nombre { overflow: hidden; text-overflow: ellipsis; }
+.registro__mas { flex: none; width: 40px; height: 40px; color: var(--hueso-3); }
+.registro__mas:not(:disabled):hover { color: var(--oro-claro); }
+.registro__por { margin-right: 6px; font-weight: 700; color: var(--oro-claro); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* En Hoy: nombre, kcal, + y quitar. */
+.hueco__items li { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 4px 6px; }
+.hueco__mas-racion:hover { color: var(--oro-claro); }
+
+/* Ficha del alimento: contador de raciones. */
+.raciones { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; padding: 12px 14px;
+  border-radius: var(--radio-m); border: 1px solid var(--vena); background: rgba(255, 255, 255, 0.02); }
+.raciones__eti { font-weight: 500; color: var(--hueso-2); }
+.raciones__control { display: flex; align-items: center; gap: 10px; }
+.raciones__cifra { min-width: 2.6ch; text-align: center; font: 600 1.5rem/1 var(--display); color: var(--hueso); font-variant-numeric: tabular-nums; }
+.raciones__nota { grid-column: 1 / -1; font-size: 0.8125rem; }

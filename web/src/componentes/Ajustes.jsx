@@ -4,6 +4,8 @@ import { guardarTema, temaGuardado } from "../tema.js";
 import { activarAvisos, desactivarAvisos, estadoAvisos, esIOS, instalada } from "../push.js";
 import { Perfil, Datos } from "./Perfil.jsx";
 import { IconoCampana } from "./Iconos.jsx";
+import { cambiarSeccion, cargarSecciones, useSecciones } from "../secciones.js";
+import { Esfera, horas } from "./Sueno.jsx";
 
 const TEXTO_AVISOS = {
   activo: "Activados en este dispositivo.",
@@ -13,6 +15,7 @@ const TEXTO_AVISOS = {
 };
 
 function Avisos() {
+  const on = useSecciones();
   const [estado, setEstado] = useState("cargando");
   const [msg, setMsg] = useState("");
   useEffect(() => { estadoAvisos().then(setEstado).catch(() => setEstado("no-soportado")); }, []);
@@ -42,7 +45,7 @@ function Avisos() {
       )}
       {msg && <p className="nota" role="status">{msg}</p>}
       <ResumenNoche />
-      <AvisoEntreno />
+      {on.entreno && <AvisoEntreno />}
       <AvisoInforme />
     </section>
   );
@@ -283,21 +286,89 @@ function Peso() {
   );
 }
 
+// Secciones que se pueden apagar: desaparecen de la barra, de Hoy, de los avisos y de los resúmenes. Los datos se quedan.
+function Secciones() {
+  const activas = useSecciones();
+  const [lista, setLista] = useState(null);
+  const [msg, setMsg] = useState("");
+  useEffect(() => { cargarSecciones().then((r) => setLista(r.lista)).catch((e) => setMsg(e.message)); }, []);
+  if (!lista) return msg ? <p className="aviso" role="alert">{msg}</p> : null;
+  const cambiar = async (id, v) => { setMsg(""); try { await cambiarSeccion(id, v); } catch (e) { setMsg(e.message); } };
+  return (
+    <section className="tarjeta" aria-labelledby="t-secciones">
+      <h2 id="t-secciones" className="tarjeta__titulo">Secciones</h2>
+      <p>Apaga las zonas que no uses: desaparecen de la barra, de Hoy, de los avisos y de los resúmenes. Lo que hayas apuntado se conserva y vuelve al encenderlas.</p>
+      <ul className="secciones-lista">
+        {lista.map((s) => (
+          <li key={s.id}>
+            <label className="interruptor">
+              <input type="checkbox" checked={activas[s.id] !== false} onChange={(e) => cambiar(s.id, e.target.checked)} />
+              <span>{s.nombre}</span>
+            </label>
+            <p className="nota">{s.detalle}</p>
+          </li>
+        ))}
+      </ul>
+      {msg && <p className="aviso" role="alert">{msg}</p>}
+    </section>
+  );
+}
+
+// Sueño: el objetivo por noche y el reloj con que se apunta (esfera o reloj de sol, los dos de 24 horas).
+const RELOJES = [["esfera", "Esfera"], ["sol", "Reloj de sol"]];
+function Sueno() {
+  const [a, setA] = useState(null);
+  const [msg, setMsg] = useState("");
+  useEffect(() => { api("sueno/ajustes").then(setA).catch((e) => setMsg(e.message)); }, []);
+  if (!a) return msg ? <p className="aviso" role="alert">{msg}</p> : null;
+  const guardar = async (cambio) => {
+    const antes = a; setA({ ...a, ...cambio }); setMsg("");
+    try { setA(await api("sueno/ajustes", { metodo: "PUT", cuerpo: cambio })); } catch (e) { setA(antes); setMsg(e.message); }
+  };
+  return (
+    <section className="tarjeta" aria-labelledby="t-sueno-aj">
+      <h2 id="t-sueno-aj" className="tarjeta__titulo">Sueño</h2>
+      <p>El reloj con el que apuntas tus noches. Los dos marcan las 24 horas del día: la medianoche, XXIV, arriba.</p>
+      <div className="relojes" role="radiogroup" aria-label="Reloj del sueño">
+        {RELOJES.map(([v, n]) => (
+          <button key={v} type="button" role="radio" aria-checked={a.reloj === v} className={`reloj-opcion${a.reloj === v ? " es-activo" : ""}`} onClick={() => guardar({ reloj: v })}>
+            <Esfera acostarse="23:30" levantarse="07:30" objetivo={a.objetivo} estilo={v} />
+            <span>{n}</span>
+          </button>
+        ))}
+      </div>
+      <label className="campo campo--linea"><span>Objetivo por noche</span>
+        <select value={a.objetivo} onChange={(e) => guardar({ objetivo: Number(e.target.value) })}>
+          {Array.from({ length: 13 }, (_, i) => 360 + i * 30).map((v) => <option key={v} value={v}>{horas(v)}</option>)}
+        </select>
+      </label>
+      {msg && <p className="aviso" role="alert">{msg}</p>}
+    </section>
+  );
+}
+
 export default function Ajustes() {
+  const on = useSecciones();
   return (
     <div className="ajustes">
       <header className="cabecera-zona">
         <h1 className="titulo-zona">Ajustes</h1>
       </header>
+      <Secciones />
       <Perfil />
       <Tema />
       <Preferencias />
-      <Dominadas />
+      {on.entreno && <Dominadas />}
+      {on.sueno && <Sueno />}
       <Peso />
       <Avisos />
       <Datos />
       <Instalar />
-      <p className="nota ajustes__nota">Tus rutinas, suplementos y hábitos se editan ahora en la sección Rutinas.</p>
+      <a className="ajustes__web" href="https://aurelia.alonsovine.com" target="_blank" rel="noopener">
+        <span className="ajustes__web-titulo">La web de Aurelia</span>
+        <span className="ajustes__web-sub">Qué es, en qué se inspira, cómo funciona y cómo instalarla. aurelia.alonsovine.com</span>
+      </a>
+      {on.rutinas && <p className="nota ajustes__nota">Tus rutinas, suplementos y hábitos se editan ahora en la sección Rutinas.</p>}
       <p className="ajustes__firma">Hecha por <a href="https://alonsovine.com" target="_blank" rel="noopener">Alonso Viñé</a> · <a href="https://github.com/AlonsoVine/aurelia-app" target="_blank" rel="noopener">código abierto</a></p>
     </div>
   );

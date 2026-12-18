@@ -1,6 +1,7 @@
 // Rutas de la API. Todo JSON. Las validaciones son estrictas: la base solo recibe campos conocidos.
 import { agruparRegistros, calcularRacha, mejorRacha, cumplido, fechaLocal, lunes, MOMENTOS, resumenDia, sumarDias, tocaEl } from "./hoy.mjs";
 import { citaDelDia } from "./citas.mjs";
+import { SECCIONES, seccionesActivas, guardarSecciones } from "./db.mjs";
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -200,6 +201,8 @@ export function crearApi(db, avisos, extras = []) {
     ["GET", /^\/api\/avisos\/resumen-noche$/, () => ({ ...avisos.resumenNoche(), ejemplo: avisos.textoResumen() })],
     ["PUT", /^\/api\/avisos\/resumen-noche$/, (req, url, b) => avisos.guardarResumenNoche(b)],
     ["POST", /^\/api\/avisos\/resumen-noche\/probar$/, async () => ({ enviados: await avisos.enviar(avisos.textoResumen()) })],
+    ["GET", /^\/api\/secciones$/, () => ({ lista: SECCIONES, activas: seccionesActivas(db) })],
+    ["PUT", /^\/api\/secciones$/, (req, url, b) => ({ lista: SECCIONES, activas: guardarSecciones(db, b) })],
     ["GET", /^\/api\/version$/, () => ({ nombre: "aurelia", version: 1 })],
   ];
 

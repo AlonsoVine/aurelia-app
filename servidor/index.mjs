@@ -7,11 +7,13 @@ import { abrirBase, sembrar } from "./db.mjs";
 import { crearApi } from "./api.mjs";
 import { crearAvisos } from "./avisos.mjs";
 import { crearEntreno } from "./entreno.mjs";
+import { crearPlanificador } from "./planificador.mjs";
 import { crearPlatos } from "./platos.mjs";
 import { crearNutricion } from "./nutricion.mjs";
 import { crearProgreso } from "./progreso.mjs";
 import { crearConexiones } from "./conexiones.mjs";
 import { crearDominadas } from "./dominadas.mjs";
+import { crearSueno } from "./sueno.mjs";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DATOS = process.env.AURELIA_DATOS || path.join(RAIZ, "datos");
@@ -31,12 +33,13 @@ const nutricion = crearNutricion(db, DATOS);
 avisos.ponComida((fecha) => nutricion.dia(fecha));
 const progreso = crearProgreso(db, { nutricion, dirDatos: DATOS });
 avisos.ponInforme(() => progreso.informeSemanal());
+const sueno = crearSueno(db);
 const BRIAN = process.env.AURELIA_BRIAN ?? "";
-const conexiones = crearConexiones(db, { nutricion, progreso, dirBrian: BRIAN || null, dirDatos: DATOS });
+const conexiones = crearConexiones(db, { nutricion, progreso, sueno, dirBrian: BRIAN || null, dirDatos: DATOS });
 conexiones.arrancar();
 const platos = crearPlatos(db, { nutricion });
 const dominadas = crearDominadas(db);
-const api = crearApi(db, avisos, [...entreno, ...nutricion.rutas, ...platos, ...progreso.rutas, ...conexiones.rutas, ...dominadas.rutas]);
+const api = crearApi(db, avisos, [...crearPlanificador(db, entreno), ...entreno, ...nutricion.rutas, ...platos, ...progreso.rutas, ...conexiones.rutas, ...dominadas.rutas, ...sueno.rutas]);
 
 const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
   ".png": "image/png", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2", ".woff": "font/woff", ".json": "application/json", ".ico": "image/x-icon" };

@@ -564,5 +564,5 @@ export function crearEntreno(db, dirDatos, dirBase) {
     ["POST", /^\/api\/sesiones\/(\d+)\/terminar$/, (req, url, b, m) => terminar(idNum(m))],
     ["DELETE", /^\/api\/sesiones\/(\d+)$/, (req, url, b, m) => { sesionAbierta(idNum(m)); db.prepare("DELETE FROM sesiones WHERE id = ?").run(idNum(m)); return { ok: true }; }],
   ];
-  return Object.assign(rutas, { queToca });
+  return Object.assign(rutas, { queToca, guardarPlan, guardarEntreno, empezarPlan });
 }

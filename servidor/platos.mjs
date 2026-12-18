@@ -71,6 +71,18 @@ export function crearPlatos(db, { nutricion }) {
     return uno(id);
   }
 
+  // Guardar en Mis platos algo ya apuntado (la cerveza de la foto), para tenerlo a mano en cualquier comida.
+  function desdeRegistro(id, b) {
+    const x = db.prepare("SELECT * FROM registro_comida WHERE id = ?").get(id);
+    if (!x) throw new ErrorUso("Ese registro no existe", 404);
+    const ya = db.prepare("SELECT id FROM platos WHERE nombre = ? AND activo = 1").get(x.nombre);
+    if (ya) return uno(ya.id);
+    // Una ración (la que se apuntó), aunque esa vez llevaras dos.
+    const f = (x.unidad_g ?? x.gramos) / x.gramos;
+    const ingrediente = { nombre: x.nombre, gramos: x.gramos * f, ...Object.fromEntries(NUTRIENTES.map((k) => [k, x[k] * f])) };
+    return guardar(null, { nombre: texto(b.nombre, "el nombre", 80, true) || x.nombre, comida: b.comida === "" ? null : (b.comida || x.comida), raciones: 1, foto: x.foto, ingredientes: [ingrediente] });
+  }
+
   // Comer un plato: por raciones (factor sobre una ración), o con los gramos de cada ingrediente.
   function comer(id, b) {
     const p = uno(id);
@@ -90,8 +102,8 @@ export function crearPlatos(db, { nutricion }) {
     }
     const t = sumar(partes), gramos = r1(partes.reduce((a, x) => a + x.gramos, 0));
     if (!gramos) throw new ErrorUso("Pon alguna cantidad");
-    db.prepare(`INSERT INTO registro_comida (fecha, comida, nombre, gramos, ${NUTRIENTES.join(", ")}, origen, foto, plato_id)
-      VALUES (?, ?, ?, ?, ${NUTRIENTES.map(() => "?").join(", ")}, 'plato', ?, ?)`).run(fecha, comida, p.nombre, gramos, ...NUTRIENTES.map((k) => t[k]), p.foto, p.id);
+    // Si ese plato ya está en esa comida con la misma ración, suma una ración en su fila.
+    nutricion.sumarOInsertar(fecha, comida, p.nombre, gramos, Object.fromEntries(NUTRIENTES.map((k) => [k, t[k]])), null, "plato", p.foto, p.id);
     db.prepare("UPDATE platos SET veces = veces + 1, ultimo = ? WHERE id = ?").run(fecha, p.id);
     return nutricion.dia(fecha);
   }
@@ -126,6 +138,7 @@ export function crearPlatos(db, { nutricion }) {
     ["POST", /^\/api\/platos$/, (req, url, b) => guardar(null, b)],
     ["PUT", /^\/api\/platos\/(\d+)$/, (req, url, b, m) => guardar(n(m), b)],
     ["DELETE", /^\/api\/platos\/(\d+)$/, (req, url, b, m) => { db.prepare("UPDATE platos SET activo = 0 WHERE id = ?").run(n(m)); return { ok: true }; }],
+    ["POST", /^\/api\/platos\/desde-registro\/(\d+)$/, (req, url, b, m) => desdeRegistro(n(m), b)],
     ["POST", /^\/api\/platos\/(\d+)\/comer$/, (req, url, b, m) => comer(n(m), b)],
     ["GET", /^\/api\/comida\/trayectoria$/, () => trayectoria()],
     // Cómo se apuntan las comidas en Hoy: platos habituales a un toque o botón «Añadir».

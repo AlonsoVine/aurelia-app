@@ -1,0 +1,123 @@
+/* Sueño y secciones desactivables. Archivo aparte de estilos.css para no pisar otros trabajos en curso. */
+
+/* Barra de abajo: tantas columnas como secciones encendidas (Ajustes va en la cabecera del móvil). */
+.navegacion ul { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.navegacion__enlace span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@media (max-width: 899px) { .navegacion__enlace { font-size: 0.75rem; } }
+
+/* Resumen de Hoy: las cifras que queden, repartidas a lo ancho. */
+.resumen-dia { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+
+/* ── Mis noches ── */
+.sueno__noche { display: grid; gap: 18px; }
+@media (min-width: 1100px) { .sueno__noche { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
+.noche__cabecera { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; text-align: center; }
+.noche__cabecera .tarjeta__titulo { justify-content: center; }
+.noche__estado { font-size: 0.875rem; color: var(--hueso-3) !important; margin-top: 2px; }
+.noche__cuerpo { display: grid; gap: 18px; justify-items: center; }
+.noche__campos { display: grid; gap: 16px; width: 100%; }
+@media (min-width: 640px) { .noche__cuerpo { grid-template-columns: 270px 1fr; align-items: center; justify-items: stretch; } }
+.calidad { gap: 6px; }
+.calidad .chip { padding: 0 12px; }
+.noche__campos input[type="time"] { font-variant-numeric: tabular-nums; }
+.noche__campos small { color: var(--hueso-3); font-weight: 400; }
+
+/* Esfera de 24 horas */
+.esfera { width: min(260px, 72vw); height: auto; display: block; margin: 0 auto; }
+.esfera__pista { fill: rgba(255, 255, 255, 0.02); stroke: var(--vena); stroke-width: 10; }
+.esfera__marca { stroke: var(--hueso-3); stroke-width: 1; opacity: 0.5; }
+.esfera__marca.es-mayor { stroke: var(--oro); stroke-width: 1.6; opacity: 0.9; }
+.esfera__hora { font: 500 11px var(--display); fill: var(--hueso-3); }
+.esfera__arco { fill: none; stroke: var(--oro); stroke-width: 10; stroke-linecap: round; }
+.esfera__arco.es-bien { stroke: var(--patina); }
+.esfera__punto { fill: var(--porfido); stroke: var(--oro-claro); stroke-width: 2; }
+.esfera__cifra { font: 600 26px var(--display); fill: var(--hueso); }
+.esfera__sub { font: 400 13px var(--texto); fill: var(--hueso-3); }
+
+/* Últimas noches */
+.noches { display: grid; gap: 2px; }
+.noches__fila { display: grid; grid-template-columns: 52px 1fr auto; grid-template-areas: "dia horas dur" "dia horas cal"; align-items: center; gap: 0 12px;
+  width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--radio-s); background: none; text-align: left; color: inherit; }
+.noches__fila:hover { background: rgba(255, 255, 255, 0.03); }
+.noches__fila.es-actual { border-color: var(--vena-fuerte); background: rgba(255, 255, 255, 0.03); }
+.noches__dia { grid-area: dia; font: 500 0.9375rem var(--display); color: var(--oro-claro); }
+.noches__horas { grid-area: horas; display: grid; font-variant-numeric: tabular-nums; color: var(--hueso-2); min-width: 0; }
+.noches__horas small { font-size: 0.8125rem; color: var(--hueso-3); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.noches__dur { grid-area: dur; justify-self: end; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--hueso); }
+.noches__dur.es-bien { color: var(--patina); }
+.noches__calidad { grid-area: cal; justify-self: end; font-size: 0.8125rem; color: var(--hueso-3); }
+
+/* Trayectoria */
+.sueno__trayectoria { display: grid; gap: 18px; }
+.sueno__trayectoria .cifras-grandes { margin-bottom: 0; }
+@media (min-width: 1100px) { .sueno__trayectoria { grid-template-columns: 1fr 1fr; align-items: start; } .sueno__trayectoria .cifras-grandes { grid-column: 1 / -1; } }
+.leyenda__oro { background: rgba(201, 164, 92, 0.5); }
+.sueno__trayectoria .campo--linea select { width: auto; }
+.horario { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.horario th, .horario td { padding: 8px 6px; border-bottom: 1px solid rgba(227, 201, 142, 0.07); text-align: right; }
+.horario thead th { font: 500 0.8125rem var(--texto); color: var(--hueso-3); }
+.horario tbody th { text-align: left; font-weight: 500; color: var(--hueso-2); }
+.horario td { color: var(--hueso); font-weight: 500; }
+
+/* En Hoy */
+.sueno-hoy { margin-bottom: 8px; }
+.sueno-hoy__tarjeta { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 8px; padding: 12px 16px; border-radius: var(--radio-m);
+  border: 1px solid rgba(127, 176, 154, 0.3); background: rgba(255, 255, 255, 0.02); text-align: left; color: inherit; }
+.sueno-hoy__tarjeta:hover { border-color: var(--vena-fuerte); }
+.sueno-hoy__tarjeta > svg { flex: none; color: var(--patina); }
+.sueno-hoy__tarjeta--toca { border-color: var(--oro); background: rgba(201, 164, 92, 0.08); }
+.sueno-hoy__tarjeta--toca > svg { color: var(--oro); }
+.sueno-hoy__texto { display: grid; gap: 1px; }
+.sueno-hoy__cifra { font: 700 1.25rem/1.2 var(--texto); color: var(--hueso); font-variant-numeric: tabular-nums; }
+.sueno-hoy__cifra small { font-weight: 400; font-size: 0.875rem; color: var(--hueso-3); }
+.sueno-hoy__toca { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--oro); }
+.sueno-hoy__sub { font-size: 0.9375rem; color: var(--hueso-2); }
+
+/* Ajustes › Secciones */
+.secciones-lista { display: grid; gap: 4px; }
+.secciones-lista li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid rgba(227, 201, 142, 0.07); }
+.secciones-lista li:last-child { border-bottom: 0; }
+.secciones-lista .nota { margin-left: 56px; font-size: 0.875rem; }
+
+:root[data-tema="claro"] :is(.sueno-hoy__tarjeta, .noches__fila.es-actual) { background: rgba(255, 255, 255, 0.7); }
+.informe-semana > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.leyenda__vacio { background: rgba(255, 255, 255, 0.12); }
+
+/* Esfera movible: dos tiradores (acostarse en hueso, levantarse en oro) y el aro que responde al toque. */
+.noche__esfera { display: grid; justify-items: center; gap: 6px; }
+.noche__esfera .nota { font-size: 0.8125rem; text-align: center; }
+.esfera.es-movible { touch-action: none; user-select: none; -webkit-user-select: none; }
+.esfera__aro { fill: none; stroke: transparent; stroke-width: 34; pointer-events: stroke; cursor: pointer; }
+.esfera__toque { fill: transparent; }
+.esfera__tirador { cursor: grab; outline: none; }
+.esfera.es-arrastrando, .esfera.es-arrastrando .esfera__tirador { cursor: grabbing; }
+.esfera__tirador .esfera__punto { transition: r 0.15s ease; }
+.esfera__tirador--levantarse .esfera__punto { fill: var(--oro-claro); stroke: var(--porfido); }
+.esfera__tirador:focus-visible .esfera__punto, .esfera__tirador.es-activo .esfera__punto { stroke: var(--oro-claro); stroke-width: 3; filter: drop-shadow(0 0 6px rgba(227, 201, 142, 0.6)); }
+.esfera__tirador--levantarse:focus-visible .esfera__punto, .esfera__tirador--levantarse.es-activo .esfera__punto { stroke: var(--hueso); }
+
+/* Esfera: horas mayores en romanos */
+.esfera__hora { font: 600 10px var(--display); letter-spacing: 0.04em; fill: var(--oro); }
+
+/* Reloj de sol de 24 h: piedra, líneas horarias, horas pares grabadas y la noche en sombra. */
+.esfera--sol .esfera__cara { fill: rgba(227, 201, 142, 0.06); stroke: var(--vena-fuerte); stroke-width: 1.2; }
+.esfera--sol .esfera__filete { fill: none; stroke: var(--vena-fuerte); stroke-width: 0.8; }
+.esfera--sol .esfera__umbra { fill: rgba(6, 2, 5, 0.62); stroke: rgba(227, 201, 142, 0.18); stroke-width: 0.6; }
+.esfera--sol .esfera__linea { stroke: var(--hueso-3); stroke-width: 0.7; opacity: 0.6; }
+.esfera--sol .esfera__linea.es-mayor { stroke: var(--oro); stroke-width: 1.3; opacity: 1; }
+.esfera--sol .esfera__romana { font: 600 7.4px var(--display); fill: var(--hueso-2); letter-spacing: 0.02em; }
+.esfera--sol .esfera__romana.es-mayor { fill: var(--oro-claro); font-size: 8.4px; }
+.esfera--sol .esfera__centro { fill: var(--porfido-2); stroke: var(--vena-fuerte); stroke-width: 1; }
+.esfera--sol .esfera__sol { fill: var(--oro); stroke: var(--oro); stroke-width: 1.1; stroke-linecap: round; }
+.esfera--sol .esfera__arco { stroke-width: 6; }
+.esfera--sol .esfera__cifra { font-size: 19px; }
+.esfera--sol .esfera__sub { font-size: 10px; }
+:root[data-tema="claro"] .esfera--sol .esfera__umbra { fill: rgba(60, 35, 20, 0.18); }
+
+/* Ajustes › Sueño: elegir el reloj */
+.relojes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.reloj-opcion { display: grid; justify-items: center; gap: 8px; padding: 14px 10px 12px; border-radius: var(--radio-m); border: 1px solid var(--vena); background: rgba(255, 255, 255, 0.02); color: var(--hueso-2); font-weight: 500; }
+.reloj-opcion:hover { border-color: var(--vena-fuerte); }
+.reloj-opcion.es-activo { border-color: var(--oro); background: rgba(201, 164, 92, 0.08); color: var(--oro-claro); }
+.reloj-opcion .esfera { width: 100%; max-width: 150px; }
+.sueno__trayectoria .campo--linea select, .tarjeta .campo--linea select { width: auto; }

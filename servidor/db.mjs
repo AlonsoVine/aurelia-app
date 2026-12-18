@@ -96,3 +96,23 @@ export function guardarAjuste(db, clave, valor) {
   db.prepare("INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor")
     .run(clave, JSON.stringify(valor));
 }
+
+// Secciones que se pueden apagar desde Ajustes. Apagada, desaparece de la barra, de Hoy, de los avisos y de los
+// resúmenes; sus datos se quedan en la base, así que al volver a encenderla todo sigue donde estaba.
+export const SECCIONES = [
+  { id: "rutinas", nombre: "Rutinas", detalle: "Skincare, suplementos y hábitos, y la corona de Hoy." },
+  { id: "entreno", nombre: "Entreno", detalle: "Planes, sesiones, dominadas y sus avisos." },
+  { id: "comida", nombre: "Comida", detalle: "Registro, recetario y objetivos de calorías." },
+  { id: "sueno", nombre: "Sueño", detalle: "Horas de acostarte y levantarte, duración y calidad." },
+];
+export function seccionesActivas(db) {
+  const g = leerAjuste(db, "secciones", {}) || {};
+  return Object.fromEntries(SECCIONES.map((s) => [s.id, g[s.id] !== false]));
+}
+export const seccionActiva = (db, id) => seccionesActivas(db)[id] !== false;
+export function guardarSecciones(db, b) {
+  const actual = seccionesActivas(db);
+  for (const s of SECCIONES) if (typeof b?.[s.id] === "boolean") actual[s.id] = b[s.id];
+  guardarAjuste(db, "secciones", actual);
+  return actual;
+}

@@ -33,3 +33,4 @@ export const IconoRutinas = (p) => <T {...p}><path d="M12 3.5c2.6 3.2 5 6 5 9a5 
 export const IconoReloj = (p) => <T {...p}><circle cx="12" cy="12" r="8" /><path d="M12 7.5V12l3 2" /></T>;
 export const IconoFuego = (p) => <T {...p}><path d="M12 21c-3.6 0-6-2.4-6-5.6 0-3.2 2.4-4.8 3.4-7.9.9 1.6 1.8 2.3 2.6 2.6.2-2.6 1.4-4.9 3.2-6.1-.2 2.9 2.8 5.5 2.8 9.6 0 4.1-2.4 7.4-6 7.4Z" /></T>;
 export const IconoPlay = (p) => <T {...p}><path d="M8 5.5v13l10.5-6.5Z" /></T>;
+export const IconoLuna = (p) => <T {...p}><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z" /><path d="M16 4.5v3M14.5 6h3" /></T>;

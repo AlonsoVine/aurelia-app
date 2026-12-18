@@ -219,3 +219,22 @@ test("composición corporal: IMC, grasa por medidas o estimada y lo que falta", 
   assert.equal(m.imc_categoria, "normal"); assert.equal(m.grasa_metodo, "imc");
   assert.deepEqual(composicion({}, null).faltan, ["peso", "altura", "fecha de nacimiento"]);
 });
+
+test("miliarios: hitos entre el peso de partida y el ideal, alcanzados por la tendencia y previstos por el ritmo", async () => {
+  const { hitosPeso, pasoAuto } = await import("../servidor/progreso.mjs");
+  assert.equal(pasoAuto(4), 1);
+  assert.equal(pasoAuto(12), 2);
+  assert.equal(pasoAuto(30), 5);
+  const pesos = [{ fecha: "2026-11-01", kg: 90, tendencia: 90 }, { fecha: "2026-11-20", kg: 87.5, tendencia: 88.4 }, { fecha: "2026-12-10", kg: 87, tendencia: 87.8 }];
+  const h = hitosPeso({ pesos, inicial: 90, ideal: 82, actual: 87, porDia: -0.1, paso: 2, fechas: { 86: "2026-12-20", 84: "2027-03-01" }, hoy: "2026-12-17" });
+  assert.deepEqual(h.lista.map((x) => x.kg), [88, 86, 84, 82]);
+  assert.equal(h.lista[0].alcanzado, "2026-12-10"); // la tendencia, no la pesada suelta del día 20
+  assert.equal(h.lista[1].prevista, "2026-12-27");
+  assert.equal(h.lista[1].estado, "justo");
+  assert.equal(h.lista[2].estado, "a-tiempo");
+  assert.equal(h.siguiente, 2);
+  assert.ok(h.lista.at(-1).final);
+  assert.equal(hitosPeso({ inicial: 80, ideal: 80.5 }), null);
+  const sube = hitosPeso({ pesos: [], inicial: 60, ideal: 64, actual: 60, porDia: 0.05, hoy: "2026-12-17" });
+  assert.deepEqual(sube.lista.map((x) => x.kg), [61, 62, 63, 64]);
+});

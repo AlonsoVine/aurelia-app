@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { ErrorUso } from "./api.mjs";
-import { leerAjuste, guardarAjuste } from "./db.mjs";
+import { leerAjuste, guardarAjuste, seccionesActivas } from "./db.mjs";
 import { fechaLocal, lunes, sumarDias } from "./hoy.mjs";
 
 const ejecutar = promisify(execFile);
@@ -91,7 +91,7 @@ export function actualizarFichaEntreno(texto, sesiones, pesosMes, hoy = fechaLoc
   return { texto: t, compactado, cambios };
 }
 
-export function crearConexiones(db, { nutricion, progreso, dirBrian, dirDatos }) {
+export function crearConexiones(db, { nutricion, progreso, sueno, dirBrian, dirDatos }) {
   const git = (...a) => ejecutar("git", ["-C", dirBrian, ...a], { timeout: 60000 });
 
   let sincronizando = null;
@@ -167,11 +167,15 @@ export function crearConexiones(db, { nutricion, progreso, dirBrian, dirDatos })
     const peso = progreso.datosPeso();
     const hab = progreso.analisis().mapa.find((d) => d.fecha === hoy);
     const semana = db.prepare("SELECT lugar, COUNT(DISTINCT date(inicio, '-4 hours')) n FROM sesiones WHERE fin IS NOT NULL AND date(inicio, '-4 hours') >= ? GROUP BY lugar").all(lunes(hoy));
+    // Una sección apagada en Ajustes va como null: quien lee el resumen ya trata cada parte con «?.» y un valor por defecto.
+    const on = seccionesActivas(db);
     return {
       fecha: hoy,
-      habitos: { cumplimiento: hab?.pct ?? null },
-      comida: { kcal: Math.round(comida.totales.kcal), objetivo_kcal: comida.objetivos.kcal, proteinas: Math.round(comida.totales.proteinas), objetivo_proteinas: comida.objetivos.proteinas, registros: comida.items.length },
-      entreno: { gimnasio_semana: semana.find((x) => x.lugar === "gimnasio")?.n || 0, casa_semana: semana.find((x) => x.lugar === "casa")?.n || 0, objetivo: "2-3" },
+      secciones: on,
+      habitos: on.rutinas ? { cumplimiento: hab?.pct ?? null } : null,
+      sueno: on.sueno && sueno ? sueno.resumen(hoy) : null,
+      comida: !on.comida ? null : { kcal: Math.round(comida.totales.kcal), objetivo_kcal: comida.objetivos.kcal, proteinas: Math.round(comida.totales.proteinas), objetivo_proteinas: comida.objetivos.proteinas, registros: comida.items.length },
+      entreno: !on.entreno ? null : { gimnasio_semana: semana.find((x) => x.lugar === "gimnasio")?.n || 0, casa_semana: semana.find((x) => x.lugar === "casa")?.n || 0, objetivo: "2-3" },
       peso: { actual: peso.actual, tendencia: peso.tendencia, ideal: peso.ideal, cambio_semana: peso.cambio_semana, ultima: peso.ultima, toca_pesarse: peso.toca_pesarse },
       juego: { rango: juego.rango.nombre, nivel: juego.rango.indice + 1, siguiente: juego.rango.siguiente?.nombre ?? null,
         faltan_xp: juego.rango.siguiente ? juego.rango.siguiente.xp - juego.xp : null, xp: juego.xp, coronas: juego.coronas.filter((c) => c.hecho).length, coronas_nuevas: juego.coronas.filter((c) => c.nueva).map((c) => c.nombre) },
@@ -181,10 +185,11 @@ export function crearConexiones(db, { nutricion, progreso, dirBrian, dirDatos })
 
   // Exportar: todo menos la biblioteca pública de ejercicios.
   const TABLAS = ["rutinas", "habitos", "registros", "ajustes", "planes", "entrenos", "entreno_ejercicios", "sesiones", "series", "alimentos",
-    "registro_comida", "comidas_guardadas", "platos", "pesos", "medidas", "metas"];
+    "registro_comida", "comidas_guardadas", "platos", "pesos", "medidas", "metas", "sueno"];
+  const existe = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
   function exportar() {
     const datos = { app: "aurelia", version: 1, exportado: new Date().toISOString(), tablas: {} };
-    for (const t of TABLAS) datos.tablas[t] = db.prepare(`SELECT * FROM ${t}`).all();
+    for (const t of TABLAS.filter(existe)) datos.tablas[t] = db.prepare(`SELECT * FROM ${t}`).all();
     datos.tablas.ejercicios_propios = db.prepare("SELECT * FROM ejercicios WHERE propio = 1 OR favorito = 1").all();
     return datos;
   }
@@ -193,7 +198,7 @@ export function crearConexiones(db, { nutricion, progreso, dirBrian, dirDatos })
     // Copia de seguridad automática antes de reemplazar.
     fs.mkdirSync(path.join(dirDatos, "copias"), { recursive: true });
     fs.writeFileSync(path.join(dirDatos, "copias", `antes-de-importar-${Date.now()}.json`), JSON.stringify(exportar()));
-    const presentes = TABLAS.filter((t) => Array.isArray(b.tablas[t]));
+    const presentes = TABLAS.filter((t) => Array.isArray(b.tablas[t]) && existe(t));
     if (!["habitos", "registros"].every((t) => presentes.includes(t))) throw new ErrorUso("Ese archivo no es una copia completa de Aurelia");
     db.exec("PRAGMA foreign_keys = OFF; BEGIN");
     try {

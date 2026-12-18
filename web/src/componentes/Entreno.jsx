@@ -5,6 +5,7 @@ import Biblioteca, { Miniatura } from "./Biblioteca.jsx";
 import SesionViva from "./SesionViva.jsx";
 import Pestanas, { usePestana } from "./Pestanas.jsx";
 import { IconoArriba, IconoAbajo, IconoMas, IconoPapelera, IconoCheck, IconoReloj, IconoPlay, IconoLapiz, IconoAbajo as IconoDesplegar } from "./Iconos.jsx";
+import PlanIA from "./PlanIA.jsx";
 
 export const fechaCorta = (f) => new Date(`${f.slice(0, 10)}T12:00`).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
 const mayus = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -259,6 +260,7 @@ function Planes({ datos, onCambio, onEmpezar }) {
   const [editDia, setEditDia] = useState(null); // { plan, dia }
   const [abierto, setAbierto] = useState(null);
   const [ordenando, setOrdenando] = useState(null); // id del plan cuyos días se están ordenando
+  const [conClaude, setConClaude] = useState(false);
   const [error, setError] = useState("");
   const intentar = async (fn) => { try { setError(""); await fn(); } catch (e) { setError(e.message); } };
   const moverDia = (plan, i, d) => intentar(async () => {
@@ -270,6 +272,10 @@ function Planes({ datos, onCambio, onEmpezar }) {
 
   return (
     <div className="planes">
+      <button type="button" className="plan-ia" onClick={() => setConClaude(true)}>
+        <span className="plan-ia__titulo">Diseñar un plan con Claude</span>
+        <span className="plan-ia__sub">Seis preguntas: objetivo, experiencia, días, tiempo, dónde y lesiones. Te propone un plan y lo ajustáis juntos.</span>
+      </button>
       <p className="nota planes__intro">Cada plan es una semana de entreno. Los que están en rotación se turnan en este orden, cada uno las semanas que le pongas; el cambio llega el lunes. Apaga los que no quieras usar ahora: no se borran.</p>
       {error && <p className="aviso" role="alert">{error}</p>}
       {datos.planes.map((p, n) => (
@@ -352,6 +358,7 @@ function Planes({ datos, onCambio, onEmpezar }) {
         </section>
       )}
 
+      {conClaude && <PlanIA onCerrar={() => setConClaude(false)} onGuardado={() => { setConClaude(false); onCambio(); }} />}
       {editPlan && (
         <EditorPlan inicial={editPlan.id ? editPlan : null} estilos={datos.estilos} onCerrar={() => setEditPlan(null)}
           onGuardar={async (c) => { await api(editPlan.id ? `planes/${editPlan.id}` : "planes", { metodo: editPlan.id ? "PUT" : "POST", cuerpo: c }); setEditPlan(null); onCambio(); }}

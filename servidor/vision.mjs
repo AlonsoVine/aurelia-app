@@ -48,6 +48,9 @@ Si te llega tu análisis anterior con una corrección del usuario, rehaz el aná
 const NUM = ["gramos", "kcal", "proteinas", "hidratos", "azucares", "grasas", "saturadas", "fibra", "sal"];
 
 export function limpiarResultado(texto) {
+  try { return leerResultado(texto); } catch (e) { throw new Error(`No entendí la respuesta de Claude: ${e.message}`); }
+}
+function leerResultado(texto) {
   const t = String(texto).replace(/```(?:json)?/g, "");
   const ini = t.indexOf("{"), fin = t.lastIndexOf("}");
   if (ini < 0 || fin < ini) throw new Error("La respuesta no trae JSON");
@@ -58,7 +61,8 @@ export function limpiarResultado(texto) {
     if (!x.gramos) x.gramos = 100;
     return x;
   });
-  return { tipo: ["plato", "etiqueta", "producto", "ninguno"].includes(r.tipo) ? r.tipo : "plato", alimentos, nota: r.nota ? String(r.nota).slice(0, 300) : null };
+  return { tipo: ["plato", "etiqueta", "producto", "ninguno"].includes(r.tipo) ? r.tipo : "plato", alimentos, nota: r.nota ? String(r.nota).slice(0, 300) : null,
+    busqueda: r.busqueda ? String(r.busqueda).slice(0, 60) : null };
 }
 
 // Lo que se le pide a Claude: la foto sola, con el comentario o, al reanalizar, con su análisis anterior y la corrección.
@@ -77,11 +81,42 @@ export class SinIA extends Error {
 export function analizarFoto(imagenBase64, opciones = {}) {
   const modo = modoIA();
   if (modo === "no") return Promise.reject(new SinIA());
-  return modo === "api" ? conApi(imagenBase64, opciones) : conClaudeCode(imagenBase64, opciones);
+  const contenido = [
+    { type: "image", source: { type: "base64", media_type: opciones.tipoMime || "image/jpeg", data: imagenBase64 } },
+    { type: "text", text: textoPeticion(opciones) },
+  ];
+  return pedir(modo, SISTEMA, contenido, opciones.limiteMs).then(limpiarResultado);
+}
+
+// Un plato descrito con palabras, sin foto: mismo formato de respuesta y un término para buscarle una imagen.
+export const SISTEMA_TEXTO = `Eres un dietista-nutricionista experto, con conocimiento de las tablas BEDCA y USDA y de los platos y productos habituales en España.
+El usuario te describe con palabras lo que ha comido o un plato suyo. Separa cada alimento, estima sus gramos (si no los da, usa una ración normal en España, cocinado y con su aceite) y calcula su nutrición.
+Responde SOLO con un objeto JSON, sin texto antes ni después, con esta forma:
+{"tipo":"plato"|"producto",
+ "busqueda":"tortilla de patatas",
+ "alimentos":[{"nombre":"Tortilla de patatas","gramos":150,"kcal":290,"proteinas":9,"hidratos":20,"azucares":1,"grasas":19,"saturadas":3,"fibra":2,"sal":0.8,"confianza":"alta"|"media"|"baja","nota":"..."}],
+ "nota":"Observación breve para el usuario (p. ej. 'Sin cantidad: he puesto una ración normal')."}
+"busqueda": dos o tres palabras en español para encontrar una foto del plato o del producto en una enciclopedia (el plato típico, o el producto y su marca si es de marca).
+Los valores de cada alimento son para sus gramos, no por 100 g. Nombres en español de España, cortos y claros.
+Si no describe comida, devuelve {"tipo":"ninguno","busqueda":"","alimentos":[],"nota":"No entiendo qué comida es. Descríbela un poco más."}.
+Si te llega tu análisis anterior con una corrección del usuario, rehaz el análisis completo aplicando la corrección.`;
+
+export function analizarTexto(descripcion, { anterior = null, correccion = "", limiteMs } = {}) {
+  const modo = modoIA();
+  if (modo === "no") return Promise.reject(new SinIA());
+  const partes = [`Lo que describe el usuario: ${descripcion}`];
+  if (anterior) partes.push(`Tu análisis anterior (con los cambios que ya hizo el usuario):\n${JSON.stringify(anterior)}`);
+  if (correccion) partes.push(`Corrección del usuario: ${correccion}\nRehaz el análisis teniéndola en cuenta.`);
+  return pedir(modo, SISTEMA_TEXTO, [{ type: "text", text: partes.join("\n\n") }], limiteMs).then(limpiarResultado);
+}
+
+// Cualquier petición a Claude que devuelve texto: por la API o por Claude Code.
+export function pedir(modo, sistema, contenido, limiteMs = 90_000) {
+  return modo === "api" ? conApi(sistema, contenido, limiteMs) : conClaudeCode(sistema, contenido, limiteMs);
 }
 
 let cliente = null;
-async function conApi(imagenBase64, { comentario = "", anterior = null, correccion = "", tipoMime = "image/jpeg", limiteMs = 90_000 } = {}) {
+async function conApi(sistema, contenido, limiteMs) {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("Falta ANTHROPIC_API_KEY para analizar fotos con la API de Claude.");
   if (!cliente) {
     const { default: Anthropic } = await import("@anthropic-ai/sdk");
@@ -92,15 +127,12 @@ async function conApi(imagenBase64, { comentario = "", anterior = null, correcci
     r = await cliente.beta.messages.create({
       model: MODELO_API,
       max_tokens: 8000,
-      system: SISTEMA,
+      system: sistema,
       output_config: { effort: "medium" },
       // Si el modelo declina por error, la API lo reintenta sola con otro modelo en la misma llamada.
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      messages: [{ role: "user", content: [
-        { type: "image", source: { type: "base64", media_type: tipoMime, data: imagenBase64 } },
-        { type: "text", text: textoPeticion({ comentario, anterior, correccion }) },
-      ] }],
+      messages: [{ role: "user", content: contenido }],
     });
   } catch (e) {
     const s = e?.status;
@@ -108,15 +140,14 @@ async function conApi(imagenBase64, { comentario = "", anterior = null, correcci
     if (s === 429) throw new Error("La API de Claude va saturada o sin saldo. Prueba en un rato.");
     throw new Error(`No pude hablar con la API de Claude: ${e?.message || e}`);
   }
-  if (r.stop_reason === "refusal") throw new Error("Claude no ha querido analizar esta foto. Prueba con otra.");
-  const textoR = r.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-  try { return limpiarResultado(textoR); } catch (e) { throw new Error(`No entendí la respuesta de Claude: ${e.message}`); }
+  if (r.stop_reason === "refusal") throw new Error("Claude no ha querido responder a esto. Prueba de otra forma.");
+  return r.content.filter((b) => b.type === "text").map((b) => b.text).join("");
 }
 
-function conClaudeCode(imagenBase64, { comentario = "", anterior = null, correccion = "", tipoMime = "image/jpeg", limiteMs = 90_000 } = {}) {
+function conClaudeCode(sistema, contenido, limiteMs) {
   fs.mkdirSync(CWD, { recursive: true });
   return new Promise((ok, mal) => {
-    const args = ["-p", "--model", MODELO, "--system-prompt", SISTEMA, "--tools", "", "--strict-mcp-config",
+    const args = ["-p", "--model", MODELO, "--system-prompt", sistema, "--tools", "", "--strict-mcp-config",
       "--setting-sources", "project", "--disable-slash-commands", "--no-session-persistence",
       "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"];
     const hijo = spawn(BIN, args, { cwd: CWD, stdio: ["pipe", "pipe", "pipe"] });
@@ -134,15 +165,11 @@ function conClaudeCode(imagenBase64, { comentario = "", anterior = null, correcc
         let ev; try { ev = JSON.parse(linea); } catch { continue; }
         if (ev.type === "result") {
           if (ev.is_error) return acabar(mal, new Error(ev.result || "Claude devolvió un error"));
-          try { acabar(ok, limpiarResultado(ev.result)); } catch (e) { acabar(mal, new Error(`No entendí la respuesta de Claude: ${e.message}`)); }
+          acabar(ok, ev.result);
         }
       }
     });
     hijo.on("close", (code) => acabar(mal, new Error(`Claude se cerró (${code}) sin responder. ${errores.slice(-200)}`)));
-    const contenido = [
-      { type: "image", source: { type: "base64", media_type: tipoMime, data: imagenBase64 } },
-      { type: "text", text: textoPeticion({ comentario, anterior, correccion }) },
-    ];
     hijo.stdin.on("error", () => {}); // si claude se cierra antes de leer, lo cuenta «close»
     hijo.stdin.write(JSON.stringify({ type: "user", message: { role: "user", content: contenido } }) + "\n");
     hijo.stdin.end();
