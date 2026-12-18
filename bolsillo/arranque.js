@@ -21,11 +21,25 @@ export async function prepararBolsillo() {
 // «/app/instalada» una única vez por móvil, la primera que se abre ya instalada. Respeta «No rastrear».
 const CONTADOR = "https://aurelia-alonsovine.goatcounter.com/count";
 function contar() {
+  // Diez toques seguidos en «Aurelia» (arriba a la izquierda) marcan o desmarcan este móvil como del dueño.
+  let toques = 0, ultimo = 0;
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest?.(".marca")) return;
+    const ahora = Date.now(); toques = ahora - ultimo < 1200 ? toques + 1 : 1; ultimo = ahora;
+    if (toques < 10) return;
+    toques = 0;
+    const no = !localStorage.getItem("aurelia-no-contar");
+    if (no) localStorage.setItem("aurelia-no-contar", "1"); else localStorage.removeItem("aurelia-no-contar");
+    alert(no ? "Este móvil ya no se cuenta en las estadísticas." : "Este móvil vuelve a contarse en las estadísticas.");
+  });
   try {
-    if (navigator.doNotTrack === "1" || location.hostname !== "aurelia.alonsovine.com") return;
+    // «?soy-yo» marca este móvil como del dueño: no se cuenta nunca (ni aperturas ni instalación).
+    if (/[?&]soy-yo\b/.test(location.search)) localStorage.setItem("aurelia-no-contar", "1");
+    if (localStorage.getItem("aurelia-no-contar") || navigator.doNotTrack === "1" || location.hostname !== "aurelia.alonsovine.com") return;
     const ping = (ruta) => { new Image().src = `${CONTADOR}?p=${encodeURIComponent(ruta)}&rnd=${Math.random().toString(36).slice(2)}`; };
     ping("/app/");
     const instalada = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    // Una instalación por móvil, nunca más (aunque se abra mil veces o se reinstale sin borrar sus datos).
     if (instalada && !localStorage.getItem("aurelia-instalacion-contada")) {
       localStorage.setItem("aurelia-instalacion-contada", "1");
       ping("/app/instalada");
