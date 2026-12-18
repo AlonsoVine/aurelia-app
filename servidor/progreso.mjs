@@ -378,6 +378,23 @@ export function crearProgreso(db, { nutricion, dirDatos = null }) {
       }
       if (desde) diasEnIdeal = Math.round((Date.parse(b.pesos.at(-1).fecha) - Date.parse(desde)) / 86_400_000);
     }
+    // Sueño: noches apuntadas y la mejor racha de noches seguidas durmiendo tu objetivo (si existe el módulo).
+    let noches = [];
+    try { noches = db.prepare("SELECT fecha, minutos FROM sueno ORDER BY fecha").all(); } catch { /* sin módulo de sueño */ }
+    const objetivoSueno = { objetivo: 480, ...leerAjuste(db, "sueno", {}) }.objetivo;
+    let rachaSueno = 0, rs = 0, previa = null;
+    for (const n of noches) {
+      const seguida = previa && sumarDias(previa, 1) === n.fecha;
+      rs = n.minutos >= objetivoSueno ? (seguida ? rs + 1 : 1) : 0;
+      rachaSueno = Math.max(rachaSueno, rs); previa = n.fecha;
+    }
+    // Medidas: zonas medidas alguna vez, fechas distintas y centímetros de cintura perdidos desde la primera.
+    const zonasMedidas = db.prepare("SELECT COUNT(DISTINCT parte) n FROM medidas").get().n;
+    const mesesMedidas = db.prepare("SELECT COUNT(DISTINCT substr(fecha, 1, 7)) n FROM medidas").get().n;
+    const cinturas = db.prepare("SELECT cm FROM medidas WHERE parte = 'cintura' ORDER BY fecha").all();
+    const cinturaMenos = cinturas.length >= 2 ? cinturas[0].cm - cinturas.at(-1).cm : 0;
+    const vitruvio = perfil.sexo === "mujer" ? "Mujer de Vitruvio" : "Hombre de Vitruvio";
+
     // Varias coronas de la misma cuenta con metas crecientes.
     const escalera = (base, valor, peldanos) => peldanos.map(([n, nombre, que]) => ({
       id: `${base}-${n}`, nombre, que, hecho: valor >= n, progreso: Math.max(0, Math.min(1, valor / n)),
@@ -412,19 +429,40 @@ export function crearProgreso(db, { nutricion, dirDatos = null }) {
       ...escalera("templanza", templados, [[60, "Templanza de hierro", "60 días cerca de tus calorías"], [180, "Señor de la mesa", "180 días cerca de tus calorías"]]),
       ...escalera("kilos", perdido, [[10, "Diez kilos", "Baja 10 kg desde tu peso inicial"]]),
       ...escalera("pesadas", b.pesos.length, [[100, "Balanza fiel", "100 pesadas"]]),
+      { id: "primer-retrato", nombre: "Primer retrato", que: "Haz tu primera foto de progreso", hecho: mesesConFoto >= 1 },
       ...escalera("fotos-meses", mesesConFoto, [[12, "Retrato de un año", "Fotos de progreso en 12 meses distintos"]]),
       { id: "pax-romana", nombre: "Pax romana", que: "Mantén tu peso ideal 90 días", hecho: diasEnIdeal >= 90, progreso: Math.min(1, diasEnIdeal / 90) },
+      // Dominadas: la corona mural era para el primero en escalar la muralla.
+      ...escalera("dominadas", diasDominadas, [[7, "Escala", "7 días cumpliendo tus dominadas"], [100, "Corona mural", "100 días cumpliendo tus dominadas"]]).map((c) => ({ ...c, sec: "entreno" })),
+      // Medidas y metas.
+      { id: "vitruvio", nombre: vitruvio, que: "Mide las 8 zonas de tu cuerpo", hecho: zonasMedidas >= PARTES.length, progreso: Math.min(1, zonasMedidas / PARTES.length) },
+      { id: "cingulo", nombre: "Cíngulo", que: "Baja 5 cm de cintura desde tu primera medida", hecho: cinturaMenos >= 5, progreso: Math.max(0, Math.min(1, cinturaMenos / 5)) },
+      ...escalera("medidas-meses", mesesMedidas, [[12, "Escultor", "Mide tu cuerpo en 12 meses distintos"]]),
+      { id: "votum", nombre: "Votum", que: "Cumple tu primera meta", hecho: metas >= 1 },
+      ...escalera("metas", metas, [[10, "Diez votos", "Cumple 10 metas"]]),
+      // Sueño.
+      { id: "primera-vigilia", nombre: "Primera vigilia", que: "Apunta tu primera noche", hecho: noches.length >= 1, sec: "sueno" },
+      ...escalera("noches", noches.length, [[30, "Guardia nocturna", "Apunta 30 noches"], [365, "Año de Somnus", "Apunta 365 noches"]]).map((c) => ({ ...c, sec: "sueno" })),
+      ...escalera("racha-sueno", rachaSueno, [[7, "Sueño de Morfeo", "7 noches seguidas durmiendo tu objetivo"], [30, "Paz de Hipnos", "30 noches seguidas durmiendo tu objetivo"]]).map((c) => ({ ...c, sec: "sueno" })),
     ];
+    // Cada corona pertenece a una sección; las de una sección apagada no se muestran ni cuentan.
+    const SEC = [["rutinas", /^(primer-paso|dia-perfecto|racha-|completos-|habitos-)/], ["entreno", /^(primera-sesion|sesiones|record|semana-gym|semanas-gym)/], ["comida", /^(comida|templanza)/]];
+    const on = seccionesActivas(db);
+    for (const c of coronas) c.sec ??= SEC.find(([, re]) => re.test(c.id))?.[0] ?? null;
+    const visibles = coronas.filter((c) => !c.sec || on[c.sec] !== false);
+    // La doble corona: todas las demás (las de las secciones encendidas).
+    const demas = visibles.filter((c) => c.hecho || leerAjuste(db, "coronas_vistas", {})[c.id]).length;
+    visibles.push({ id: "doble-corona", nombre: "Doble corona", que: "Consigue todas las demás coronas", doble: true, hecho: demas === visibles.length, progreso: demas / visibles.length });
     // Fecha en que se vio cada corona por primera vez (para avisar de las nuevas).
     const vistas = leerAjuste(db, "coronas_vistas", {});
     const hoy = fechaLocal();
     let cambio = false;
-    for (const c of coronas) if (c.hecho && !vistas[c.id]) { vistas[c.id] = hoy; cambio = true; }
+    for (const c of visibles) if (c.hecho && !vistas[c.id]) { vistas[c.id] = hoy; cambio = true; }
     if (cambio) guardarAjuste(db, "coronas_vistas", vistas);
     return {
       xp, rango: rangoDe(xp), rangos: RANGOS, virtudes,
       // Una corona ganada no se pierde (p. ej. si el peso vuelve a subir).
-      coronas: coronas.map((c) => ({ ...c, hecho: c.hecho || !!vistas[c.id], desde: vistas[c.id] || null, nueva: vistas[c.id] === hoy })),
+      coronas: visibles.map(({ sec, ...c }) => ({ ...c, hecho: c.hecho || !!vistas[c.id], desde: vistas[c.id] || null, nueva: vistas[c.id] === hoy })),
       mejor_racha: mejorRacha,
     };
   }

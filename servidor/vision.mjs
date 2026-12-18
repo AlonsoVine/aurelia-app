@@ -32,7 +32,7 @@ export function modoIA() {
 }
 
 export const SISTEMA = `Eres un dietista-nutricionista experto en estimar comida a partir de fotos, con conocimiento de las tablas BEDCA y USDA y de los platos y productos habituales en España.
-Te llega una foto. Puede ser:
+Te llegan una o varias fotos (hasta cuatro) de la misma comida. Cada una puede ser:
 - un plato o una comida: identifica cada alimento por separado, estima su peso en gramos tal como se ve (cocinado, con su aceite y salsas) y calcula su nutrición;
 - una etiqueta o tabla nutricional: copia los valores exactos por 100 g (o 100 ml) y el nombre del producto si se ve;
 - un producto envasado sin tabla visible: identifícalo y usa sus valores típicos.
@@ -42,6 +42,7 @@ Responde SOLO con un objeto JSON, sin texto antes ni después, con esta forma:
  "nota":"Observación breve para el usuario (p. ej. 'Parece frito: he sumado una cucharada de aceite')."}
 Reglas: los valores de cada alimento son para los gramos estimados, no por 100 g (salvo tipo "etiqueta", donde gramos = 100 y los valores son por 100 g).
 Nombres en español de España, cortos y claros. Si no hay comida en la foto, devuelve {"tipo":"ninguno","alimentos":[],"nota":"No veo comida en la foto."}.
+Con varias fotos, júntalas en un solo análisis: el plato dice qué hay y cuánto, y una etiqueta o un envase da los valores exactos de ese ingrediente (p. ej. la ricota de una pasta con ricota). Devuelve el plato desglosado con tipo "plato", usando los valores de la etiqueta para ese ingrediente; no devuelvas la etiqueta aparte. Solo si todas las fotos son de un mismo producto o de su etiqueta, usa tipo "etiqueta" o "producto".
 Si el usuario añade un comentario, tenlo en cuenta (cantidades, marca, cómo está cocinado).
 Si te llega tu análisis anterior con una corrección del usuario, rehaz el análisis completo aplicando la corrección: el usuario manda sobre lo que se ve en la foto.`;
 
@@ -66,24 +67,27 @@ function leerResultado(texto) {
 }
 
 // Lo que se le pide a Claude: la foto sola, con el comentario o, al reanalizar, con su análisis anterior y la corrección.
-export function textoPeticion({ comentario = "", anterior = null, correccion = "" } = {}) {
+export function textoPeticion({ comentario = "", anterior = null, correccion = "", nFotos = 1 } = {}) {
   const partes = [];
+  if (nFotos > 1) partes.push(`Te paso ${nFotos} fotos de la misma comida: júntalas en un solo análisis.`);
   if (comentario) partes.push(`Comentario del usuario: ${comentario}`);
   if (anterior) partes.push(`Tu análisis anterior (con los cambios que ya hizo el usuario):\n${JSON.stringify(anterior)}`);
   if (correccion) partes.push(`Corrección del usuario: ${correccion}\nRehaz el análisis teniéndola en cuenta.`);
-  return partes.length ? partes.join("\n\n") : "Analiza esta foto.";
+  return partes.length ? partes.join("\n\n") : nFotos > 1 ? "Analiza estas fotos." : "Analiza esta foto.";
 }
 
 export class SinIA extends Error {
   constructor() { super("El análisis de fotos está apagado en este servidor. Apunta la comida con el buscador, el código de barras o tus platos."); this.codigo = 503; }
 }
 
-export function analizarFoto(imagenBase64, opciones = {}) {
+// Una foto (base64) o varias (lista de base64) de la misma comida.
+export function analizarFoto(imagenes, opciones = {}) {
   const modo = modoIA();
   if (modo === "no") return Promise.reject(new SinIA());
+  const lista = Array.isArray(imagenes) ? imagenes : [imagenes];
   const contenido = [
-    { type: "image", source: { type: "base64", media_type: opciones.tipoMime || "image/jpeg", data: imagenBase64 } },
-    { type: "text", text: textoPeticion(opciones) },
+    ...lista.map((data) => ({ type: "image", source: { type: "base64", media_type: opciones.tipoMime || "image/jpeg", data } })),
+    { type: "text", text: textoPeticion({ ...opciones, nFotos: lista.length }) },
   ];
   return pedir(modo, SISTEMA, contenido, opciones.limiteMs).then(limpiarResultado);
 }

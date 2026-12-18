@@ -12,3 +12,15 @@
   .sin-guardar[open] .sin-guardar__caja { animation: sin-guardar-entra 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
   @keyframes sin-guardar-entra { from { transform: scale(0.96); opacity: 0; } }
 }
+
+/* Lluvia de laurel al completar el día (Corona de Hoy). */
+.lluvia { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; }
+.lluvia svg { position: absolute; top: -40px; opacity: 0; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+  animation: lluvia-cae var(--d, 2.8s) cubic-bezier(0.3, 0.1, 0.6, 1) var(--r, 0s) forwards; }
+@keyframes lluvia-cae {
+  0% { opacity: 0; transform: translate(0, 0) rotate(var(--g0, 0deg)); }
+  10% { opacity: 1; }
+  50% { transform: translate(var(--x1, 20px), 52vh) rotate(var(--g1, 180deg)); }
+  85% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(var(--x2, -10px), 104vh) rotate(var(--g2, 320deg)); }
+}

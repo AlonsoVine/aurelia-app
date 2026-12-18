@@ -5,7 +5,7 @@ import { Hoja } from "./Editor.jsx";
 import MisPlatos, { ListaPlatos, ComerPlato } from "./Platos.jsx";
 import Pestanas, { usePestana } from "./Pestanas.jsx";
 import { ofrecerDeshacer } from "./Deshacer.jsx";
-import { IconoIzq, IconoDer, IconoMas, IconoPapelera, IconoCamara, IconoBuscar, IconoCodigo, IconoEstrella, IconoLibro, IconoLapiz, IconoMenos } from "./Iconos.jsx";
+import { IconoIzq, IconoDer, IconoMas, IconoPapelera, IconoCamara, IconoBuscar, IconoCodigo, IconoEstrella, IconoLibro, IconoLapiz, IconoMenos, IconoCerrar } from "./Iconos.jsx";
 
 const NUTRIENTES = ["kcal", "proteinas", "hidratos", "azucares", "grasas", "saturadas", "fibra", "sal"];
 export const MACROS = [
@@ -252,6 +252,8 @@ function Codigo({ onElegir }) {
 }
 
 // Reduce la foto a 1280 px de lado mayor en JPEG antes de enviarla.
+const FOTOS_MAX = 4;
+
 export async function prepararFoto(archivo) {
   const img = await createImageBitmap(archivo);
   const escala = Math.min(1, 1280 / Math.max(img.width, img.height));
@@ -294,7 +296,8 @@ export function Foto({ comida, fecha, onGuardado, onPlato, texto = false }) {
   const quitarClave = async () => {
     try { const d = await api("comida/ia/clave", { metodo: "PUT", cuerpo: { clave: "" } }); modoIAPromesa = Promise.resolve(d); setIa(d); } catch { /* sigue igual */ }
   };
-  const [vista, setVista] = useState(null);
+  const [vistas, setVistas] = useState([]); // hasta 4 fotos de lo mismo: el plato y, si quieres, el envase o la etiqueta
+  const vista = vistas[0] || null;
   const [comentario, setComentario] = useState("");
   const [estado, setEstado] = useState("listo");
   const [res, setRes] = useState(null);
@@ -307,18 +310,24 @@ export function Foto({ comida, fecha, onGuardado, onPlato, texto = false }) {
   const camara = useRef(null), galeria = useRef(null);
 
   const elegir = async (e) => {
-    const f = e.target.files?.[0];
+    const fs = [...(e.target.files || [])];
     e.target.value = "";
-    if (!f) return;
+    if (!fs.length) return;
     setError(""); setRes(null);
-    try { setVista(await prepararFoto(f)); } catch { setError("No puedo leer esa imagen. Prueba con otra."); }
+    try {
+      const nuevas = await Promise.all(fs.slice(0, FOTOS_MAX - vistas.length).map(prepararFoto));
+      setVistas((v) => [...v, ...nuevas].slice(0, FOTOS_MAX));
+      if (fs.length > FOTOS_MAX - vistas.length) setError(`Como mucho ${FOTOS_MAX} fotos: me quedo con las primeras.`);
+    } catch { setError("No puedo leer esa imagen. Prueba con otra."); }
   };
+  // Las fotos de apoyo (la etiqueta, el envase) solo sirven para el análisis: al guardar o descartar se borran.
+  const soltarExtras = (r) => (r?.fotos || []).slice(1).forEach((f) => api(`fotos/${f}`, { metodo: "DELETE" }).catch(() => {}));
   // Cada alimento guarda sus valores por gramo para poder cambiar la cantidad.
   const ponResultado = (r) => { setRes(r); setNombrePlato(r.alimentos.length === 1 ? r.alimentos[0].nombre : r.busqueda ? r.busqueda[0].toUpperCase() + r.busqueda.slice(1) : ""); setItems(r.alimentos.map((a) => ({ ...a, base: a.gramos, original: { ...a } }))); };
   const analizar = async () => {
     setEstado("analizando"); setError("");
     try {
-      ponResultado(await api("comida/analizar", { metodo: "POST", cuerpo: texto ? { descripcion } : { imagen: vista, comentario } }));
+      ponResultado(await api("comida/analizar", { metodo: "POST", cuerpo: texto ? { descripcion } : { imagenes: vistas, comentario } }));
       setEstado("listo");
     } catch (e) { setError(e.message); setEstado("listo"); }
   };
@@ -328,7 +337,7 @@ export function Foto({ comida, fecha, onGuardado, onPlato, texto = false }) {
     setEstado("analizando"); setError("");
     try {
       const anterior = { nota: res.nota, alimentos: items.map((x) => ({ ...x, gramos: Number(x.gramos) })) };
-      ponResultado(await api("comida/analizar", { metodo: "POST", cuerpo: texto ? { descripcion, foto: res.foto, correccion, anterior } : { foto: res.foto, comentario, correccion, anterior } }));
+      ponResultado(await api("comida/analizar", { metodo: "POST", cuerpo: texto ? { descripcion, foto: res.foto, correccion, anterior } : { fotos: res.fotos || [res.foto], comentario, correccion, anterior } }));
       if (texto) setDescripcion((c) => `${c}. ${correccion.trim()}`.slice(0, 400));
       else setComentario((c) => [c, correccion.trim()].filter(Boolean).join(". ").slice(0, 300));
       setCorreccion("");
@@ -348,6 +357,7 @@ export function Foto({ comida, fecha, onGuardado, onPlato, texto = false }) {
       const lista = items.map((x) => ({ ...x, gramos: Number(x.gramos) }));
       const d = await api("comida/lote", { metodo: "POST", cuerpo: { fecha, comida, foto: res.foto, items: lista } });
       if (aPlatos) await api("platos", { metodo: "POST", cuerpo: { nombre: nombrePlato.trim() || lista[0].nombre, comida, raciones: 1, foto: res.foto, descripcion: texto ? descripcion : comentario, ingredientes: lista } });
+      soltarExtras(res);
       onGuardado(d);
     } catch (e) { setError(e.message); setEstado("listo"); }
   };
@@ -356,7 +366,7 @@ export function Foto({ comida, fecha, onGuardado, onPlato, texto = false }) {
   return (
     <div className="foto">
       <input ref={camara} type="file" accept="image/*" capture="environment" hidden onChange={elegir} />
-      <input ref={galeria} type="file" accept="image/*" hidden onChange={elegir} />
+      <input ref={galeria} type="file" accept="image/*" multiple hidden onChange={elegir} />
       {modo === "no" && ia?.clave && <ClaveApi onCambio={setIa} />}
       {modo === "no" && !ia?.clave && (
         <div className="foto__inicio">
@@ -391,17 +401,33 @@ export function Foto({ comida, fecha, onGuardado, onPlato, texto = false }) {
         <>
           <div className="foto__marco">
             <img src={vista} alt="Foto de la comida" />
-            {estado === "analizando" && <div className="foto__analizando" role="status"><span className="pulso" aria-hidden="true" />{res ? "Claude está aplicando tu corrección…" : "Claude está mirando el plato…"}<small>unos 15 segundos</small></div>}
+            {estado === "analizando" && <div className="foto__analizando" role="status"><span className="pulso" aria-hidden="true" />{res ? "Claude está aplicando tu corrección…" : vistas.length > 1 ? `Claude está mirando las ${vistas.length} fotos…` : "Claude está mirando el plato…"}<small>unos 15 segundos</small></div>}
           </div>
+          {(vistas.length > 1 || !res) && (
+            <ul className="fotos-extra" aria-label="Fotos para analizar">
+              {vistas.map((v, i) => (
+                <li key={i}>
+                  <img src={v} alt={i === 0 ? "Foto principal" : `Foto ${i + 1}`} />
+                  {!res && estado !== "analizando" && <button type="button" className="fotos-extra__quitar" onClick={() => setVistas((l) => l.filter((_, j) => j !== i))} aria-label={`Quitar la foto ${i + 1}`}><IconoCerrar size={14} /></button>}
+                </li>
+              ))}
+              {!res && vistas.length < FOTOS_MAX && estado !== "analizando" && (
+                <li>
+                  <button type="button" className="fotos-extra__mas" onClick={() => camara.current.click()} aria-label="Añadir otra foto con la cámara"><IconoCamara size={20} /><span>Otra foto</span></button>
+                </li>
+              )}
+            </ul>
+          )}
           {!res && (
             <>
+              <p className="nota fotos-extra__nota">¿Tienes el envase o la etiqueta de algo del plato? Añade su foto{vistas.length < FOTOS_MAX ? <> (o <button type="button" className="enlace" onClick={() => galeria.current.click()}>elígela de la galería</button>)</> : null} y Claude usará sus valores exactos. Hasta {FOTOS_MAX} fotos.</p>
               <label className="campo"><span>{onPlato ? "Qué lleva y cómo lo haces" : "Comentario (opcional)"}</span>
                 {onPlato
                   ? <textarea rows={3} maxLength={300} value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Pizza casera: masa con 250 g de harina, tomate, 150 g de mozzarella, jamón y champiñones. Salen dos raciones." />
                   : <input maxLength={300} value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Media ración, con aceite de oliva, marca Hacendado…" />}
               </label>
               <div className="botones">
-                <button type="button" className="boton" onClick={() => setVista(null)} disabled={estado === "analizando"}>Otra foto</button>
+                <button type="button" className="boton" onClick={() => setVistas([])} disabled={estado === "analizando"}>Empezar de nuevo</button>
                 <button type="button" className="boton boton--primario" onClick={analizar} disabled={estado === "analizando"}>Analizar con Claude</button>
               </div>
             </>
@@ -448,9 +474,9 @@ export function Foto({ comida, fecha, onGuardado, onPlato, texto = false }) {
           )}
           {error && <p className="aviso" role="alert">{error}</p>}
           <div className="formulario__pie">
-            <button type="button" className="boton" onClick={() => { if (res.foto) api(`fotos/${res.foto}`, { metodo: "DELETE" }).catch(() => {}); setVista(null); setRes(null); setCorreccion(""); }}>Descartar</button>
+            <button type="button" className="boton" onClick={() => { (res.fotos || [res.foto]).filter(Boolean).forEach((f) => api(`fotos/${f}`, { metodo: "DELETE" }).catch(() => {})); setVistas([]); setRes(null); setCorreccion(""); }}>Descartar</button>
             {onPlato
-              ? <button type="button" className="boton boton--primario" disabled={!items.length} onClick={() => onPlato({ foto: res.foto, comentario, items: items.map((x) => ({ ...x, gramos: Number(x.gramos) })) })}>Seguir con el plato</button>
+              ? <button type="button" className="boton boton--primario" disabled={!items.length} onClick={() => { soltarExtras(res); onPlato({ foto: res.foto, comentario, items: items.map((x) => ({ ...x, gramos: Number(x.gramos) })) }); }}>Seguir con el plato</button>
               : <button type="button" className="boton boton--primario" disabled={!items.length || estado === "guardando"} onClick={guardar}>Guardar {fmt(total)} kcal</button>}
           </div>
         </div>

@@ -1,6 +1,8 @@
 // Corona de laurel de Hoy: dos ramas abiertas arriba y atadas abajo, con hojas en pares (una hacia fuera y otra
 // hacia dentro) que menguan hacia las puntas; es el mismo dibujo que el icono. Cada par es una «hoja» del día y se
 // dora según haces las cosas, de abajo arriba y alternando ramas.
+import { useEffect, useRef, useState } from "react";
+
 const C = 120, R = 88;
 const HOJA = "M0,0 C9,-11.5 25,-12.5 37,0 C25,12.5 9,11.5 0,0Z";
 const NERVIO = "M1.5,0 C12,-1 24,-1 33,0";
@@ -33,13 +35,50 @@ function tallo(s) {
   return `M${p.join(" L")}`;
 }
 
-export default function Corona({ hechos, total }) {
+// Lluvia de laurel: al completar el día caen hojas doradas por la pantalla, como en la web pública.
+const azar = (a, b) => a + Math.random() * (b - a);
+function Lluvia({ vez }) {
+  const [hojas, setHojas] = useState([]);
+  useEffect(() => {
+    if (!vez || matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    setHojas(Array.from({ length: 16 }, (_, i) => ({
+      id: `${vez}-${i}`, left: `${azar(3, 93)}%`, size: `${azar(18, 32)}px`,
+      "--d": `${azar(2.4, 3.8).toFixed(2)}s`, "--r": `${azar(0, 0.9).toFixed(2)}s`,
+      "--x1": `${azar(-50, 50).toFixed(0)}px`, "--x2": `${azar(-80, 80).toFixed(0)}px`,
+      "--g0": `${azar(0, 360).toFixed(0)}deg`, "--g1": `${azar(120, 300).toFixed(0)}deg`, "--g2": `${azar(300, 560).toFixed(0)}deg`,
+    })));
+    const t = setTimeout(() => setHojas([]), 5200);
+    return () => clearTimeout(t);
+  }, [vez]);
+  if (!hojas.length) return null;
+  return (
+    <div className="lluvia" aria-hidden="true">
+      {hojas.map(({ id, size, left, ...v }) => (
+        <svg key={id} viewBox="-2 -12 40 24" style={{ left, width: size, height: size, ...v }}>
+          <path d={HOJA} fill="url(#oro)" stroke="rgba(240,216,156,.8)" strokeWidth="1" />
+          <path d={NERVIO} fill="none" stroke="rgba(90,62,22,.55)" strokeWidth=".8" />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+export default function Corona({ hechos, total, fecha }) {
   const n = Math.max(total, 6);
   const lista = pares(n);
   // Si hay más pares que tareas (mínimo estético), se doran en proporción.
   const doradas = total ? Math.round((hechos / total) * lista.length) : 0;
   const completo = total > 0 && hechos === total;
+  // Llueve solo cuando completas el día marcando, no al abrir un día que ya estaba completo.
+  const antes = useRef({ fecha, completo });
+  const [vez, setVez] = useState(0);
+  useEffect(() => {
+    if (antes.current.fecha === fecha && !antes.current.completo && completo) setVez((v) => v + 1);
+    antes.current = { fecha, completo };
+  }, [fecha, completo]);
   return (
+    <>
+    <Lluvia vez={vez} />
     <figure className={`corona${completo ? " corona--completa" : ""}`} aria-label={total ? `${hechos} de ${total} hechos hoy` : "Hoy no hay nada programado"}>
       <svg viewBox="0 0 240 240" aria-hidden="true">
         <defs>
@@ -76,6 +115,7 @@ export default function Corona({ hechos, total }) {
         ) : <span className="corona__de">Día libre</span>}
       </figcaption>
     </figure>
+    </>
   );
 }
 

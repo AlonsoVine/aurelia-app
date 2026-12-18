@@ -19,6 +19,8 @@ import Sueno from "./componentes/Sueno.jsx";
 import { cargarSecciones, useSecciones } from "./secciones.js";
 import Deshacer from "./componentes/Deshacer.jsx";
 import SinGuardar from "./componentes/SinGuardar.jsx";
+import Tour, { OfertaTour } from "./componentes/Tour.jsx";
+import "./tour.css";
 import { confirmarSalida } from "./sinGuardar.js";
 import "./sin-guardar.css";
 import { aplicarTema } from "./tema.js";
@@ -80,6 +82,7 @@ function App() {
         </ul>
       </nav>
       <main className="contenido">
+        {zona === "hoy" && <OfertaTour />}
         {zona === "hoy" && <Hoy onIr={ir} />}
         {zona === "rutinas" && activas.rutinas && <Rutinas />}
         {zona === "sueno" && activas.sueno && <Sueno />}
@@ -90,6 +93,7 @@ function App() {
       </main>
       <Deshacer />
       <SinGuardar />
+      <Tour activas={activas} zona={zona} onIr={ir} />
     </div>
   );
 }

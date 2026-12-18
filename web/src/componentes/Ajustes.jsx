@@ -6,6 +6,7 @@ import { Perfil, Datos } from "./Perfil.jsx";
 import { IconoCampana } from "./Iconos.jsx";
 import { cambiarSeccion, cargarSecciones, useSecciones } from "../secciones.js";
 import { Esfera, horas } from "./Sueno.jsx";
+import { iniciarTour, ZONAS_TOUR } from "./Tour.jsx";
 
 const TEXTO_AVISOS = {
   activo: "Activados en este dispositivo.",
@@ -347,6 +348,22 @@ function Sueno() {
   );
 }
 
+// Recorrido de bienvenida: entero o de una sola zona.
+function Recorrido() {
+  const activas = useSecciones();
+  const zonas = ZONAS_TOUR.filter((z) => !z.seccion || activas[z.id] !== false);
+  return (
+    <section className="tarjeta" aria-labelledby="t-recorrido">
+      <h2 id="t-recorrido" className="tarjeta__titulo">Recorrido</h2>
+      <p>Aurelia te enseña qué hace cada parte, paso a paso. Hazlo entero o elige una zona.</p>
+      <button type="button" className="boton boton--primario" onClick={() => iniciarTour()}>Recorrido completo</button>
+      <div className="chips" role="group" aria-label="Recorrido de una zona">
+        {zonas.map((z) => <button key={z.id} type="button" className="chip" onClick={() => iniciarTour(z.id)}>{z.nombre}</button>)}
+      </div>
+    </section>
+  );
+}
+
 export default function Ajustes() {
   const on = useSecciones();
   return (
@@ -355,6 +372,7 @@ export default function Ajustes() {
         <h1 className="titulo-zona">Ajustes</h1>
       </header>
       <Secciones />
+      <Recorrido />
       <Perfil />
       <Tema />
       <Preferencias />

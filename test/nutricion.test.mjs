@@ -11,6 +11,7 @@ import { crearProgreso, rangoDe, tendencia } from "../servidor/progreso.mjs";
 import { actualizarFichaEntreno, crearConexiones } from "../servidor/conexiones.mjs";
 import { limpiarResultado, textoPeticion } from "../servidor/vision.mjs";
 import { fechaLocal } from "../servidor/hoy.mjs";
+import { crearSueno } from "../servidor/sueno.mjs";
 
 function montar() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aurelia-test-"));
@@ -78,7 +79,7 @@ test("foto: reanalizar con corrección usa la misma foto y el análisis anterior
   assert.equal(b.codigo, 200);
   assert.equal(b.datos.foto, a.datos.foto);
   const ultima = llamadas.at(-1);
-  assert.equal(ultima.img, jpeg);
+  assert.deepEqual(ultima.img, [jpeg]);
   assert.equal(ultima.correccion, "llevaba nata y aceite");
   assert.equal(ultima.comentario, "crema casera");
   assert.equal(ultima.anterior.alimentos[0].gramos, 350);
@@ -86,6 +87,30 @@ test("foto: reanalizar con corrección usa la misma foto y el análisis anterior
   assert.equal(fs.readdirSync(path.join(dir, "fotos", a.datos.foto.split("/")[0])).length, 1);
   assert.equal((await llamar("POST", "/api/comida/analizar", { foto: a.datos.foto })).codigo, 400);
   assert.equal((await llamar("POST", "/api/comida/analizar", { foto: "2026-01/no-existe.jpg", correccion: "x" })).codigo, 404);
+});
+
+test("foto: varias fotos del mismo plato (el plato y la etiqueta) van juntas a Claude", async () => {
+  const { llamar, llamadas, dir } = montar();
+  const j1 = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1]).toString("base64"), j2 = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 2]).toString("base64");
+  const a = await llamar("POST", "/api/comida/analizar", { imagenes: [j1, `data:image/jpeg;base64,${j2}`], comentario: "pasta con ricota" });
+  assert.equal(a.codigo, 200);
+  assert.equal(a.datos.fotos.length, 2);
+  assert.equal(a.datos.foto, a.datos.fotos[0]);
+  assert.deepEqual(llamadas.at(-1).img, [j1, j2]);
+  // Reanalizar manda las dos fotos guardadas otra vez.
+  const b = await llamar("POST", "/api/comida/analizar", { fotos: a.datos.fotos, correccion: "la ricota era de 250 g", anterior: { alimentos: [] } });
+  assert.equal(b.codigo, 200);
+  assert.deepEqual(b.datos.fotos, a.datos.fotos);
+  assert.equal(llamadas.at(-1).img.length, 2);
+  assert.equal(fs.readdirSync(path.join(dir, "fotos", a.datos.foto.split("/")[0])).length, 2);
+  // Más de cuatro, o una que no es JPEG, no vale (y no deja fotos sueltas).
+  assert.equal((await llamar("POST", "/api/comida/analizar", { imagenes: [j1, j1, j1, j1, j1] })).codigo, 400);
+  assert.equal((await llamar("POST", "/api/comida/analizar", { imagenes: [j1, Buffer.from("hola").toString("base64")] })).codigo, 400);
+  assert.equal(fs.readdirSync(path.join(dir, "fotos", a.datos.foto.split("/")[0])).length, 2);
+});
+
+test("petición a Claude con varias fotos", () => {
+  assert.equal(textoPeticion({ nFotos: 2 }), "Te paso 2 fotos de la misma comida: júntalas en un solo análisis.");
 });
 
 test("petición a Claude al reanalizar", () => {
@@ -144,6 +169,36 @@ test("coronas de largo plazo: escaleras, ids únicos y pax romana", async () => 
   const pax2 = c.find((x) => x.id === "pax-romana");
   assert.equal(pax2.progreso, 0);
   assert.ok(pax2.hecho); // ganada una vez, se queda
+});
+
+test("coronas nuevas: Vitruvio, sueño por secciones y doble corona", async () => {
+  const { llamar, db } = montar();
+  crearSueno(db);
+  const medir = db.prepare("INSERT INTO medidas (fecha, parte, cm) VALUES (?, ?, ?)");
+  for (const p of ["cuello", "pecho", "biceps", "cintura", "cadera", "gluteo", "cuadriceps", "gemelo"]) medir.run("2026-11-01", p, 40);
+  medir.run("2026-12-01", "cintura", 34);
+  const noche = db.prepare("INSERT INTO sueno (fecha, acostarse, levantarse, minutos) VALUES (?, '23:00', '07:00', ?)");
+  for (let d = 1; d <= 7; d++) noche.run(`2026-12-0${d}`, d === 4 ? 420 : 480);
+  let c = (await llamar("GET", "/api/progreso")).datos.juego.coronas;
+  const ids = c.map((x) => x.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(c.find((x) => x.id === "vitruvio").hecho);
+  assert.equal(c.find((x) => x.id === "vitruvio").nombre, "Hombre de Vitruvio");
+  assert.ok(c.find((x) => x.id === "cingulo").hecho);
+  assert.ok(c.find((x) => x.id === "primera-vigilia").hecho);
+  assert.equal(c.find((x) => x.id === "racha-sueno-7").progreso, 3 / 7); // la noche corta rompe la racha
+  const doble = c.at(-1);
+  assert.equal(doble.id, "doble-corona");
+  assert.ok(!doble.hecho && doble.progreso > 0 && doble.progreso < 1);
+  // Con Sueño apagado, sus coronas no salen ni cuentan para la doble.
+  await llamar("PUT", "/api/secciones", { sueno: false });
+  c = (await llamar("GET", "/api/progreso")).datos.juego.coronas;
+  assert.ok(!c.some((x) => /^(primera-vigilia|noches-|racha-sueno-)/.test(x.id)));
+  assert.ok(c.some((x) => x.id === "doble-corona"));
+  // Con todo encendido, el número de coronas (sin la doble) es par: la rejilla de dos en dos queda llena.
+  await llamar("PUT", "/api/secciones", { sueno: true });
+  c = (await llamar("GET", "/api/progreso")).datos.juego.coronas;
+  assert.equal((c.length - 1) % 2, 0);
 });
 
 test("ficha de Entreno de Brian: añade sesiones, compacta y pone el peso", () => {

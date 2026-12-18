@@ -81,6 +81,8 @@ const deOff = (p) => {
   };
 };
 
+const FOTOS_MAX = 4;
+
 export function crearNutricion(db, dirDatos, { analizarImagen = analizarFoto, analizarDescripcion = analizarTexto, buscarFuera = fetch } = {}) {
   db.exec(ESQUEMA);
   if (!db.prepare("PRAGMA table_info(registro_comida)").all().some((c) => c.name === "plato_id")) db.exec("ALTER TABLE registro_comida ADD COLUMN plato_id INTEGER");
@@ -369,32 +371,46 @@ export function crearNutricion(db, dirDatos, { analizarImagen = analizarFoto, an
 
   async function analizar(b) {
     if (b.descripcion) return analizarDescrito(b);
-    // Reanalizar: misma foto ya guardada, con el análisis anterior y la corrección del usuario.
-    const reusar = b.foto && /^[\w-]+\/[\w-]+\.jpg$/.test(b.foto) ? b.foto : null;
-    let img, nombre;
+    // Varias fotos de lo mismo (el plato y la etiqueta de un ingrediente, por ejemplo): «imagenes», hasta 4.
+    // Reanalizar: las mismas fotos ya guardadas («fotos», o «foto» si es una), con el análisis anterior y la corrección.
+    const valida = (f) => typeof f === "string" && /^[\w-]+\/[\w-]+\.jpg$/.test(f);
+    const guardadas = (Array.isArray(b.fotos) ? b.fotos : b.foto ? [b.foto] : []).filter(valida).slice(0, FOTOS_MAX);
+    const reusar = guardadas.length > 0;
+    const imgs = [], nombres = [];
     if (reusar) {
-      const archivo = path.join(dirFotos, reusar);
-      if (!fs.existsSync(archivo)) throw new ErrorUso("Esa foto ya no está. Hazla otra vez.", 404);
-      img = fs.readFileSync(archivo).toString("base64");
-      nombre = reusar;
+      for (const f of guardadas) {
+        const archivo = path.join(dirFotos, f);
+        if (!fs.existsSync(archivo)) throw new ErrorUso("Esa foto ya no está. Hazla otra vez.", 404);
+        imgs.push(fs.readFileSync(archivo).toString("base64")); nombres.push(f);
+      }
     } else {
-      img = String(b.imagen || "").replace(/^data:image\/\w+;base64,/, "");
-      if (!img || img.length > 8_000_000) throw new ErrorUso("La foto no llega o es demasiado grande");
-      const buf = Buffer.from(img, "base64");
-      if (buf[0] !== 0xff || buf[1] !== 0xd8) throw new ErrorUso("La foto tiene que ser JPEG");
+      const entrada = Array.isArray(b.imagenes) ? b.imagenes : [b.imagen];
+      if (entrada.length > FOTOS_MAX) throw new ErrorUso(`Como mucho ${FOTOS_MAX} fotos a la vez`);
+      const bufs = entrada.map((x) => {
+        const img = String(x || "").replace(/^data:image\/\w+;base64,/, "");
+        if (!img || img.length > 8_000_000) throw new ErrorUso("La foto no llega o es demasiado grande");
+        const buf = Buffer.from(img, "base64");
+        if (buf[0] !== 0xff || buf[1] !== 0xd8) throw new ErrorUso("La foto tiene que ser JPEG");
+        imgs.push(img);
+        return buf;
+      });
       const mes = fechaLocal().slice(0, 7);
-      nombre = `${mes}/${crypto.randomUUID()}.jpg`;
       fs.mkdirSync(path.join(dirFotos, mes), { recursive: true });
-      fs.writeFileSync(path.join(dirFotos, nombre), buf);
+      for (const buf of bufs) {
+        const nombre = `${mes}/${crypto.randomUUID()}.jpg`;
+        fs.writeFileSync(path.join(dirFotos, nombre), buf);
+        nombres.push(nombre);
+      }
     }
     const correccion = texto(b.correccion, "la corrección", 300, true) || "";
     if (reusar && !correccion) throw new ErrorUso("Escribe qué hay que corregir");
     const anterior = reusar && b.anterior ? limpiarAnterior(b.anterior) : null;
     try {
-      const resultado = await analizarImagen(img, { comentario: texto(b.comentario, "el comentario", 300, true) || "", anterior, correccion });
-      return { foto: nombre, ...resultado };
+      const resultado = await analizarImagen(imgs, { comentario: texto(b.comentario, "el comentario", 300, true) || "", anterior, correccion });
+      // «foto» es la principal (la que se ve en lo apuntado y en Mis platos); «fotos», todas, para reanalizar.
+      return { foto: nombres[0], fotos: nombres, ...resultado };
     } catch (e) {
-      if (!reusar) fs.rmSync(path.join(dirFotos, nombre), { force: true });
+      if (!reusar) for (const nombre of nombres) fs.rmSync(path.join(dirFotos, nombre), { force: true });
       if (e instanceof SinIA) throw new ErrorUso(e.message, 503);
       throw new ErrorUso(e.message, 502);
     }

@@ -649,17 +649,17 @@ function Metas({ metas, onCambio }) {
 
 // ── Coronas ──
 function Coronas({ coronas }) {
-  const hechas = coronas.filter((c) => c.hecho).length;
+  const hechas = coronas.filter((c) => c.hecho && !c.doble).length, total = coronas.filter((c) => !c.doble).length;
   return (
     <section className="tarjeta coronas-tarjeta" aria-labelledby="t-coronas">
       <div className="tarjeta__barra">
         <h2 id="t-coronas" className="tarjeta__titulo">Coronas</h2>
-        <span className="nota">{hechas} de {coronas.length}</span>
+        <span className="nota">{hechas} de {total}</span>
       </div>
       <ul className="coronas">
         {coronas.map((c) => (
-          <li key={c.id} className={`corona-logro${c.hecho ? " es-hecha" : ""}${c.nueva ? " es-nueva" : ""}`}>
-            <span className="corona-logro__icono" aria-hidden="true"><Laurel size={46} /></span>
+          <li key={c.id} className={`corona-logro${c.doble ? " corona-logro--doble" : ""}${c.hecho ? " es-hecha" : ""}${c.nueva ? " es-nueva" : ""}`}>
+            <span className="corona-logro__icono" aria-hidden="true">{c.doble ? <><Laurel size={78} /><span className="corona-logro__interior"><Laurel size={40} /></span></> : <Laurel size={46} />}</span>
             <span className="corona-logro__nombre">{c.nombre}</span>
             <span className="corona-logro__que">{c.hecho && c.desde ? `Desde el ${fechaCorta(c.desde)}` : c.que}</span>
             {!c.hecho && c.progreso > 0 && <span className="barra"><span style={{ width: `${c.progreso * 100}%` }} /></span>}

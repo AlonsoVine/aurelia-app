@@ -34,3 +34,19 @@
 .rango__pie { font-size: 0.875rem; color: var(--hueso-2) !important; font-variant-numeric: tabular-nums; }
 .rango__pie b { color: var(--oro-claro); }
 .rango__sig { white-space: nowrap; }
+
+/* Foto de comida: varias fotos de lo mismo (el plato y la etiqueta o el envase). */
+.fotos-extra { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.fotos-extra li { position: relative; }
+.fotos-extra img, .fotos-extra__mas { width: 68px; height: 68px; border-radius: 12px; }
+.fotos-extra img { display: block; object-fit: cover; border: 1px solid var(--vena-fuerte); }
+.fotos-extra li:first-child img { border-color: var(--oro); }
+.fotos-extra__quitar { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  border: 1px solid var(--vena-fuerte); background: var(--porfido-2); color: var(--hueso); }
+.fotos-extra__mas { display: grid; place-items: center; align-content: center; gap: 2px; border: 1px dashed var(--vena-fuerte); background: rgba(255, 255, 255, 0.02);
+  color: var(--hueso-2); font-size: 0.75rem; font-weight: 500; }
+.fotos-extra__mas:hover { border-color: var(--oro); color: var(--oro-claro); }
+.fotos-extra__nota { margin-top: 8px; }
+/* Las seis formas de añadir no caben en una fila en la hoja de escritorio: dos filas de tres, como en el móvil. */
+.anadir .segmentos--ancho { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 18px; }
+.anadir .segmentos--ancho .segmento { justify-content: center; }

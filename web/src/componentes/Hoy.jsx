@@ -233,7 +233,7 @@ export default function Hoy({ onIr }) {
       {dia && (
         <div className="hoy__rejilla">
           <aside className="hoy__panel">
-            {on.rutinas && <Corona hechos={dia.hechos} total={dia.total} />}
+            {on.rutinas && <Corona hechos={dia.hechos} total={dia.total} fecha={fecha} />}
             {on.rutinas && <Semana semana={dia.semana} fecha={fecha} onIr={setFecha} />}
             {fecha === hoy && onIr && <Resumen r={resumen} onIr={onIr} />}
             {on.entreno && <Dominadas fecha={fecha} onCambio={() => setVersion((v) => v + 1)} />}
