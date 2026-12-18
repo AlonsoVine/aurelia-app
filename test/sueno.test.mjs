@@ -61,7 +61,7 @@ test("sueño: apuntar, corregir, racha, objetivo y borrar", () => {
   assert.throws(() => guardar(hoy, { acostarse: "07:00", levantarse: "07:05" }), /cuarto de hora/);
   assert.throws(() => guardar(hoy, { acostarse: "23:00", levantarse: "07:00", calidad: 7 }), /Calidad/);
 
-  assert.deepEqual(s.guardarAjustes({ objetivo: 510 }), { objetivo: 510, reloj: "esfera" });
+  assert.deepEqual(s.guardarAjustes({ objetivo: 510 }), { objetivo: 510, reloj: "sol" });
   assert.deepEqual(s.guardarAjustes({ reloj: "sol" }), { objetivo: 510, reloj: "sol" });
   assert.equal(s.estado().reloj, "sol");
   assert.throws(() => s.guardarAjustes({ reloj: "clepsidra" }), /reloj/);

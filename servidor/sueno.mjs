@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS sueno (
 );
 `;
 
-export const SUENO_DEFECTO = { objetivo: 480, reloj: "esfera" }; // minutos por noche; reloj: esfera | sol
+export const SUENO_DEFECTO = { objetivo: 480, reloj: "sol" }; // minutos por noche; reloj: sol (por defecto) | esfera
 export const RELOJES = ["esfera", "sol"];
 export const CALIDADES = ["Pésima", "Mala", "Regular", "Buena", "Excelente"];
 export const ajusteSueno = (db) => ({ ...SUENO_DEFECTO, ...leerAjuste(db, "sueno", {}) });

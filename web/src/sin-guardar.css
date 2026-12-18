@@ -1,0 +1,14 @@
+/* «¿Guardar los cambios?» al salir de un formulario tocado. */
+.sin-guardar { padding: 0; border: 0; background: transparent; color: inherit; width: min(400px, calc(100% - 32px)); margin: auto; }
+.sin-guardar::backdrop { background: rgba(14, 6, 10, 0.72); backdrop-filter: blur(3px); }
+.sin-guardar__caja { display: grid; gap: 10px; padding: 22px 22px 18px; border-radius: 20px; border: 1px solid var(--vena-fuerte); background: var(--porfido-2); }
+.sin-guardar h2 { font: 500 1.375rem/1.2 var(--display); color: var(--oro-claro); }
+.sin-guardar p { color: var(--hueso-2); }
+.sin-guardar__botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.sin-guardar__botones .boton { justify-content: center; }
+.sin-guardar__seguir { grid-column: 1 / -1; justify-self: center; padding: 8px 12px; border: 0; background: none; color: var(--hueso-3); font-weight: 500; }
+.sin-guardar__seguir:hover { color: var(--hueso); }
+@media (prefers-reduced-motion: no-preference) {
+  .sin-guardar[open] .sin-guardar__caja { animation: sin-guardar-entra 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes sin-guardar-entra { from { transform: scale(0.96); opacity: 0; } }
+}

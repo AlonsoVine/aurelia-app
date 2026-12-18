@@ -3,7 +3,20 @@ const COLA = "aurelia-cola";
 
 export class ErrorApi extends Error {}
 
-export async function api(ruta, { metodo = "GET", cuerpo } = {}) {
+// Escrituras en curso: el aviso de cambios sin guardar espera a que acaben para saber si se guardó.
+let enVuelo = 0, fallos = 0, alAcabar = [];
+export const fallosEscritura = () => fallos;
+export const esperarEscrituras = () => (enVuelo ? new Promise((r) => alAcabar.push(r)) : Promise.resolve());
+
+export async function api(ruta, opciones = {}) {
+  if ((opciones.metodo || "GET") === "GET") return pedir(ruta, opciones);
+  enVuelo++;
+  try { return await pedir(ruta, opciones); }
+  catch (e) { fallos++; throw e; }
+  finally { if (--enVuelo === 0) { const fs = alAcabar; alAcabar = []; fs.forEach((f) => f()); } }
+}
+
+async function pedir(ruta, { metodo = "GET", cuerpo } = {}) {
   const r = await fetch(`/api/${ruta}`, {
     method: metodo,
     headers: cuerpo ? { "content-type": "application/json" } : undefined,

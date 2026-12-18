@@ -121,3 +121,9 @@
 .reloj-opcion.es-activo { border-color: var(--oro); background: rgba(201, 164, 92, 0.08); color: var(--oro-claro); }
 .reloj-opcion .esfera { width: 100%; max-width: 150px; }
 .sueno__trayectoria .campo--linea select, .tarjeta .campo--linea select { width: auto; }
+
+/* Cambio de reloj a mano, bajo la esfera (también en Ajustes). */
+.reloj-cambio { display: inline-flex; justify-self: center; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--vena); background: rgba(255, 255, 255, 0.02); }
+.reloj-cambio__op { border: 0; background: none; padding: 6px 14px; border-radius: 999px; font-size: 0.875rem; font-weight: 500; color: var(--hueso-3); }
+.reloj-cambio__op:hover { color: var(--hueso); }
+.reloj-cambio__op.es-activo { background: rgba(201, 164, 92, 0.14); color: var(--oro-claro); }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { confirmarSalida, marcarSucio } from "../sinGuardar.js";
 import { mover, NOMBRE_DIA } from "../fechas.js";
 import Pestanas, { usePestana } from "./Pestanas.jsx";
 import { IconoIzq, IconoDer, IconoLuna, IconoFuego, IconoEstrella, IconoPapelera } from "./Iconos.jsx";
@@ -144,6 +145,9 @@ function Noche({ d, onGuardado }) {
   const [f, setF] = useState(base);
   const [msg, setMsg] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const form = useRef(null);
+  // Cambiar de noche con cambios sin guardar pregunta antes.
+  const irA = async (x) => { if (x === fecha || (await confirmarSalida(form.current))) setFecha(x); };
   // Al cambiar de noche (o al llegar datos nuevos), el formulario muestra lo apuntado esa noche.
   useEffect(() => { setF(base); setMsg(""); }, [fecha, existente?.fecha, existente?.minutos, existente?.calidad, existente?.nota]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -166,17 +170,23 @@ function Noche({ d, onGuardado }) {
     <div className="sueno__noche">
       <section className="tarjeta noche" aria-labelledby="t-noche">
         <div className="noche__cabecera">
-          <button type="button" className="redondo redondo--claro" onClick={() => setFecha(mover(fecha, -1))} aria-label="Noche anterior"><IconoIzq /></button>
+          <button type="button" className="redondo redondo--claro" onClick={() => irA(mover(fecha, -1))} aria-label="Noche anterior"><IconoIzq /></button>
           <div>
             <h2 id="t-noche" className="tarjeta__titulo">{nombreNoche(fecha, hoy)}</h2>
             <p className="noche__estado">{existente ? `Apuntada: ${horas(existente.minutos)}` : "Sin apuntar"}</p>
           </div>
-          <button type="button" className="redondo redondo--claro" onClick={() => setFecha(mover(fecha, 1))} disabled={fecha >= hoy} aria-label="Noche siguiente"><IconoDer /></button>
+          <button type="button" className="redondo redondo--claro" onClick={() => irA(mover(fecha, 1))} disabled={fecha >= hoy} aria-label="Noche siguiente"><IconoDer /></button>
         </div>
-        <form className="noche__cuerpo" onSubmit={guardar}>
+        <form ref={form} className="noche__cuerpo" data-guardar onSubmit={guardar}>
           <div className="noche__esfera">
-            <Esfera acostarse={f.acostarse} levantarse={f.levantarse} objetivo={d.objetivo} estilo={d.reloj} onCambiar={(c) => setF((x) => ({ ...x, ...c }))} />
+            <Esfera acostarse={f.acostarse} levantarse={f.levantarse} objetivo={d.objetivo} estilo={d.reloj} onCambiar={(c) => { marcarSucio(form.current); setF((x) => ({ ...x, ...c })); }} />
             <p className="nota">Arrastra los puntos del reloj o escribe las horas.</p>
+            <div className="reloj-cambio" data-sin-aviso role="radiogroup" aria-label="Reloj">
+              {[["esfera", "Esfera"], ["sol", "Reloj de sol"]].map(([v, t]) => (
+                <button key={v} type="button" role="radio" aria-checked={d.reloj === v} className={`reloj-cambio__op${d.reloj === v ? " es-activo" : ""}`}
+                  onClick={() => d.reloj !== v && api("sueno/ajustes", { metodo: "PUT", cuerpo: { reloj: v } }).then(onGuardado).catch(() => {})}>{t}</button>
+              ))}
+            </div>
           </div>
           <div className="noche__campos">
             <div className="fila-campos fila-campos--estrecha">
@@ -212,7 +222,7 @@ function Noche({ d, onGuardado }) {
           <ul className="noches">
             {[...d.noches].reverse().slice(0, 7).map((n) => (
               <li key={n.fecha}>
-                <button type="button" className={`noches__fila${n.fecha === fecha ? " es-actual" : ""}`} onClick={() => { setFecha(n.fecha); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                <button type="button" className={`noches__fila${n.fecha === fecha ? " es-actual" : ""}`} onClick={async () => { await irA(n.fecha); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
                   <span className="noches__dia">{corta(n.fecha)}</span>
                   <span className="noches__horas">{n.acostarse} → {n.levantarse}{n.nota && <small>{n.nota}</small>}</span>
                   <span className={`noches__dur${n.minutos >= d.objetivo ? " es-bien" : ""}`}>{horas(n.minutos)}</span>

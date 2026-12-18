@@ -18,6 +18,9 @@ import Rutinas from "./componentes/Rutinas.jsx";
 import Sueno from "./componentes/Sueno.jsx";
 import { cargarSecciones, useSecciones } from "./secciones.js";
 import Deshacer from "./componentes/Deshacer.jsx";
+import SinGuardar from "./componentes/SinGuardar.jsx";
+import { confirmarSalida } from "./sinGuardar.js";
+import "./sin-guardar.css";
 import { aplicarTema } from "./tema.js";
 import { IconoHoy, IconoEntreno, IconoComida, IconoProgreso, IconoAjustes, IconoRutinas, IconoLuna } from "./componentes/Iconos.jsx";
 
@@ -51,7 +54,7 @@ function App() {
     return () => window.removeEventListener("hashchange", f);
   }, []);
   useEffect(() => { document.title = zona === "hoy" ? "Aurelia" : `${ZONAS.find((z) => z.id === zona)?.nombre} · Aurelia`; }, [zona]);
-  const ir = (id) => { location.hash = id === "hoy" ? "" : id; setZona(id); window.scrollTo(0, 0); };
+  const ir = async (id) => { if (id !== zona && !(await confirmarSalida())) return; location.hash = id === "hoy" ? "" : id; setZona(id); window.scrollTo(0, 0); };
 
   return (
     <div className="app">
@@ -86,6 +89,7 @@ function App() {
         {zona === "progreso" && <Progreso />}
       </main>
       <Deshacer />
+      <SinGuardar />
     </div>
   );
 }

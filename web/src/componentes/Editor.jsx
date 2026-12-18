@@ -2,17 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import { INICIAL_DIA, NOMBRE_DIA } from "../fechas.js";
 import { MOMENTOS } from "./Hoy.jsx";
 import { IconoCerrar } from "./Iconos.jsx";
+import { confirmarSalida, pendientes } from "../sinGuardar.js";
 
 // Hoja (móvil) o diálogo (escritorio) sobre <dialog>, que ya trae foco atrapado y Escape.
 export function Hoja({ titulo, onCerrar, children }) {
   const ref = useRef(null);
   useEffect(() => { ref.current?.showModal(); }, []);
+  // Con cambios sin guardar, cerrar (X, fuera o Escape) pregunta antes.
+  const cerrar = async () => { if (await confirmarSalida(ref.current)) ref.current?.close(); };
   return (
-    <dialog ref={ref} className="hoja" onClose={onCerrar} onClick={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog ref={ref} className="hoja" onClose={onCerrar} onClick={(e) => e.target === ref.current && cerrar()}
+      onCancel={(e) => { if (pendientes(ref.current).length) { e.preventDefault(); cerrar(); } }}>
       <div className="hoja__caja">
         <header className="hoja__cabecera">
           <h2>{titulo}</h2>
-          <button type="button" className="redondo redondo--claro" onClick={() => ref.current.close()} aria-label="Cerrar"><IconoCerrar /></button>
+          <button type="button" className="redondo redondo--claro" onClick={cerrar} aria-label="Cerrar"><IconoCerrar /></button>
         </header>
         {children}
       </div>

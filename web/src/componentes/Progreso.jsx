@@ -59,6 +59,27 @@ function Tambores({ rangos, nivel, dorados }) {
   );
 }
 
+// Tu rango encima de la columna: insignia con el nivel, el nombre y la barra que se llena hacia el siguiente.
+function Rango({ juego }) {
+  const r = juego.rango;
+  const lleno = useSubida(r.siguiente ? r.progreso : 1, 1200);
+  return (
+    <div className="rango">
+      <div className="rango__insignia" aria-hidden="true">
+        <Laurel size={68} />
+        <span>{romano(r.indice + 1)}</span>
+      </div>
+      <div className="rango__texto">
+        <p className="rango__eti">Tu rango</p>
+        <p className="rango__nombre">{r.nombre}</p>
+        <span className="rango__barra" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((r.siguiente ? r.progreso : 1) * 100)}
+          aria-label={r.siguiente ? `Camino a ${r.siguiente.nombre}` : "Rango máximo"}><span style={{ width: `${lleno * 100}%` }} /></span>
+        <p className="rango__pie"><b>{miles(juego.xp)} XP</b>{r.siguiente ? <> · te faltan {miles(r.siguiente.xp - juego.xp)} para <span className="rango__sig">{romano(r.indice + 2)} · {r.siguiente.nombre}</span></> : " · la cima del Imperio"}</p>
+      </div>
+    </div>
+  );
+}
+
 function Columna({ juego }) {
   const rangos = juego.rangos, n = rangos.length, r = juego.rango;
   // El oro llena solo los tambores de los rangos alcanzados: nunca sube por encima del tuyo.
@@ -70,6 +91,7 @@ function Columna({ juego }) {
   return (
     <section className="tarjeta columna-tarjeta" aria-labelledby="t-rango">
       <h2 id="t-rango" className="tarjeta__titulo">Cursus honorum</h2>
+      <Rango juego={juego} />
       <div className="columna" style={{ "--n": n }} role="img"
         aria-label={`Columna de rangos: eres ${r.nombre}, el ${romano(r.indice + 1)} de ${romano(n)}`}>
         {emperador && <div className="columna__laurea" aria-hidden="true"><Laurel size={120} /></div>}
@@ -119,7 +141,6 @@ function Columna({ juego }) {
           <path d="M6 58h288" stroke="currentColor" strokeWidth="2" />
         </svg>
       </div>
-      <p className="columna__pie"><b>{miles(juego.xp)} XP</b> · {r.siguiente ? `te faltan ${miles(r.siguiente.xp - juego.xp)} para ${r.siguiente.nombre}` : "la cima del Imperio"}</p>
     </section>
   );
 }
