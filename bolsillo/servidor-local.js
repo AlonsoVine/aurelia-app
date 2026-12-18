@@ -13,6 +13,8 @@ import { crearNutricion } from "../servidor/nutricion.mjs";
 import { crearProgreso } from "../servidor/progreso.mjs";
 import { crearConexiones } from "../servidor/conexiones.mjs";
 import { crearDominadas } from "../servidor/dominadas.mjs";
+import { crearSueno } from "../servidor/sueno.mjs";
+import { crearPlanificador } from "../servidor/planificador.mjs";
 
 const DATOS = "/datos";
 const IMG_ORIGEN = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/";
@@ -36,7 +38,8 @@ export function iniciar(base) {
     avisos.ponComida((fecha) => nutricion.dia(fecha));
     const progreso = crearProgreso(db, { nutricion, dirDatos: DATOS });
     avisos.ponInforme(() => progreso.informeSemanal());
-    const conexiones = crearConexiones(db, { nutricion, progreso, dirBrian: null, dirDatos: DATOS }); // sin arrancar(): sin copias en disco
+    const sueno = crearSueno(db);
+    const conexiones = crearConexiones(db, { nutricion, progreso, sueno, dirBrian: null, dirDatos: DATOS }); // sin arrancar(): sin copias en disco
     const platos = crearPlatos(db, { nutricion });
     const dominadas = crearDominadas(db);
 
@@ -48,7 +51,7 @@ export function iniciar(base) {
       ["POST", /^\/api\/push\/(suscribir|probar)$/, () => { throw new ErrorUso(SIN_PUSH, 501); }],
       ["GET", /^\/api\/bolsillo$/, () => ({ bolsillo: true, version: __VERSION__ })],
     ];
-    const api = crearApi(db, avisos, [...entreno, ...nutricion.rutas, ...platos, ...progreso.rutas, ...conexiones.rutas, ...dominadas.rutas]);
+    const api = crearApi(db, avisos, [...crearPlanificador(db, entreno), ...entreno, ...nutricion.rutas, ...platos, ...progreso.rutas, ...conexiones.rutas, ...dominadas.rutas, ...sueno.rutas]);
     return { api, propias };
   })().catch((e) => { listo = null; throw e; }));
 }
